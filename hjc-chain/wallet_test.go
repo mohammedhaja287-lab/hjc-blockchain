@@ -125,3 +125,30 @@ func TestEncryptedWalletRejectsShortPassword(t *testing.T) {
 		t.Fatal("short password was accepted")
 	}
 }
+
+
+func TestSignedTransaction(t *testing.T) {
+	sender, err := GenerateWallet()
+	if err != nil {
+		t.Fatal(err)
+	}
+	receiver, err := GenerateWallet()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := SignTransaction(sender, SignedTransaction{
+		From: sender.Address,
+		To: receiver.Address,
+		Amount: 10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !VerifySignedTransaction(tx) {
+		t.Fatal("valid signed transaction was rejected")
+	}
+	tx.Amount = 100
+	if VerifySignedTransaction(tx) {
+		t.Fatal("tampered signed transaction was accepted")
+	}
+}
