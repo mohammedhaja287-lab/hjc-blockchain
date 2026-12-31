@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"sync"
 	"testing"
 )
 
@@ -100,5 +102,46 @@ func TestLoadStateRejectsEmptyFile(t *testing.T) {
 	}
 	if err := loadState(); err == nil {
 		t.Fatal("loadState() accepted an empty state file")
+	}
+}
+
+func TestConcurrentTransactionsSerializePersistence(t *testing.T) {
+	isolatePersistenceTest(t)
+
+	const transactionCount = 100
+	balances = map[string]int{"wallet-a": transactionCount, "wallet-b": 0}
+	transactionHistory = nil
+	signedTransactionHistory = nil
+	blockchain = nil
+
+	var wg sync.WaitGroup
+	failures := make(chan int, transactionCount)
+	for i := 0; i < transactionCount; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			tx := Transaction{
+				ID:     fmt.Sprintf("concurrent-tx-%d", i),
+				From:   "wallet-a",
+				To:     "wallet-b",
+				Amount: 1,
+			}
+			if !processTransaction(tx) {
+				failures <- i
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(failures)
+
+	for i := range failures {
+		t.Errorf("concurrent transaction %d was rejected", i)
+	}
+
+	if balances["wallet-a"] != 0 || balances["wallet-b"] != transactionCount {
+		t.Fatalf("unexpected final balances: %#v", balances)
+	}
+	if len(transactionHistory) != transactionCount {
+		t.Fatalf("got %d saved transactions, want %d", len(transactionHistory), transactionCount)
 	}
 }
