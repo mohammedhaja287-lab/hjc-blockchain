@@ -17,6 +17,13 @@
 
 The base denomination, display precision, and private-testnet chain ID are selected as stated above.
 
+
+
+### Temporary issuance safety restriction
+
+- The Cosmos SDK automatic `x/mint` begin-block issuance function is disabled in the app wiring until HJC has a complete, tested supply policy and consensus-enforced cap.
+- This is a conservative temporary restriction, not a completed 21,000,000 HJC supply cap. Genesis supply validation and enforcement across every possible issuance path remain required. The chain must not be treated as launch-ready until those controls and tests are complete.
+
 ### Approved Stage 1 design defaults
 
 - Private testnet: use test-only HJC balances for three validators. These balances must not be represented as a public-network allocation.
