@@ -52,6 +52,8 @@ jobs:
           go install github.com/grpc-ecosystem/grpc-gateway/protoc-gen-grpc-gateway@v1.16.0
       - name: Generate protobuf Go sources
         run: PATH="$(go env GOPATH)/bin:$PATH" buf generate --template proto/buf.gen.gogo.yaml
+      - name: Show generated protobuf files
+        run: find . -type f -name '*.pb.go' -print
       - name: Build node
         run: go build ./cmd/hjcd
       - name: Run unit tests
