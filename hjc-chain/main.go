@@ -103,6 +103,7 @@ func saveState() error {
 		Balances:           balances,
 		Transactions:       transactionHistory,
 		SignedTransactions: signedTransactionHistory,
+		Blockchain:         blockchain,
 	}
 
 	data, err := json.MarshalIndent(state, "", "  ")
@@ -110,11 +111,26 @@ func saveState() error {
 		return err
 	}
 
-	if err := os.WriteFile("transactions.json.tmp", data, 0644); err != nil {
+	const tempPath = "transactions.json.tmp"
+	file, err := os.OpenFile(tempPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tempPath)
+
+	if _, err := file.Write(data); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Close(); err != nil {
 		return err
 	}
 
-	return os.Rename("transactions.json.tmp", "transactions.json")
+	return os.Rename(tempPath, "transactions.json")
 }
 
 func loadState() error {
@@ -129,15 +145,25 @@ func loadState() error {
 	}
 
 	if len(data) == 0 {
-		return nil
+		return fmt.Errorf("saved HJC state is empty")
 	}
 
 	var state PersistentState
 
 	if err := json.Unmarshal(data, &state); err == nil && state.Balances != nil {
+		if state.Blockchain != nil && len(state.Blockchain) > 0 && !validateBlockchain(state.Blockchain) {
+			return fmt.Errorf("saved HJC blockchain failed validation")
+		}
+		for address, balance := range state.Balances {
+			if address == "" || balance < 0 {
+				return fmt.Errorf("invalid saved balance for wallet %q", address)
+			}
+		}
+
 		balances = state.Balances
 		transactionHistory = state.Transactions
 		signedTransactionHistory = state.SignedTransactions
+		blockchain = state.Blockchain
 		return nil
 	}
 
