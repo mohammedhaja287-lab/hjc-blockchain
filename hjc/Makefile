@@ -67,11 +67,14 @@ install:
 
 proto-deps:
 	@echo "Installing proto deps"
-	@echo "Proto deps present, run 'go tool' to see them"
+	@echo "Proto tools are installed by the proto-gen target with pinned versions"
 
 proto-gen:
 	@echo "Generating protobuf files..."
-	@go tool github.com/bufbuild/buf/cmd/buf generate --template proto/buf.gen.gogo.yaml
+	@go install github.com/bufbuild/buf/cmd/buf@v1.76.0
+	@go install github.com/cosmos/gogoproto/protoc-gen-gocosmos@v1.7.2
+	@go install github.com/grpc-ecosystem/grpc-gateway/protoc-gen-grpc-gateway@v1.16.0
+	@PATH="$(go env GOPATH)/bin:$PATH" buf generate --template proto/buf.gen.gogo.yaml
 
 .PHONY: proto-gen
 
@@ -81,11 +84,11 @@ proto-gen:
 
 lint:
 	@echo "--> Running linter"
-	@go tool github.com/golangci/golangci-lint/cmd/golangci-lint run ./... --timeout 15m
+	@go run github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8 run ./... --timeout 15m
 
 lint-fix:
 	@echo "--> Running linter and fixing issues"
-	@go tool github.com/golangci/golangci-lint/cmd/golangci-lint run ./... --fix --timeout 15m
+	@go run github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8 run ./... --fix --timeout 15m
 
 .PHONY: lint lint-fix
 
@@ -99,7 +102,6 @@ govet:
 
 govulncheck:
 	@echo Running govulncheck...
-	@go tool golang.org/x/vuln/cmd/govulncheck@latest
-	@govulncheck ./...
+	@go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 .PHONY: govet govulncheck
