@@ -15,7 +15,7 @@
 - Approved display precision: 6 decimal places (`1 HJC = 1,000,000 uhjc`).
 - The Cosmos SDK bond denomination is configured as `uhjc`; bank denomination metadata and consensus-critical 21,000,000 HJC supply-cap enforcement still need implementation and tests.
 
-The base denomination, decimal precision, initial distribution, minting policy, and staking denomination must be explicitly approved and implemented before genesis is finalized. A value written in this plan is not proof that the limit is enforced.
+The base denomination and display precision are approved as stated above. Initial distribution, minting policy, and remaining staking/genesis parameters still require explicit approval before genesis is finalized. A value written in this plan is not proof that the supply limit is enforced.
 
 ## 3. Intended technology
 
@@ -28,7 +28,7 @@ The base denomination, decimal precision, initial distribution, minting policy, 
 
 1. **Research and architecture — PARTIAL**
    - Cosmos SDK and CometBFT dependencies and an application scaffold exist.
-   - Chain ID, address prefix, denomination, decimal precision, genesis policy, and validator parameters still require final decisions and verification.
+   - The `cosmos` address prefix, `uhjc` base denomination, and 6-decimal display precision are approved; chain ID, genesis policy, validator parameters, and implementation verification remain outstanding.
 
 2. **Build blockchain application — NOT VERIFIED**
    - Application and node command scaffolding exist in `hjc/`.
@@ -39,7 +39,7 @@ The base denomination, decimal precision, initial distribution, minting policy, 
    - The standard Cosmos SDK bank module is configured.
    - The custom `x/hjc` module currently contains parameter scaffolding, not a complete native-coin implementation.
    - The target maximum supply of 21,000,000 HJC is not yet enforced by the inspected application code.
-   - Denomination, precision, genesis allocation, and a supply-cap enforcement design must be finalized before implementation.
+   - The denomination and precision are approved; bank denomination metadata, genesis allocation, minting policy, and supply-cap enforcement design remain to be implemented and tested.
 
 4. **Private testnet — NOT VERIFIED**
    - Testnet command scaffolding exists.
