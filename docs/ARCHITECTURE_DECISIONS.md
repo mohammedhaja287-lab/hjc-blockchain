@@ -21,9 +21,9 @@
 12. **Maximum supply target:** 21,000,000 HJC.
 13. **Supply enforcement requirement:** The maximum supply must be enforced by blockchain consensus/application rules, not merely by a constant or wallet-side check.
 
-## Draft recommendations — not yet approved
+## Approved architecture direction — detailed values still subject to validation
 
-These are proposed defaults to accelerate architecture review. They are not confirmed project decisions and must not be treated as implementation requirements until approved.
+The project owner approved these recommendations as the starting architecture direction on 2027-01-01. They may be refined using compatibility checks, private-testnet measurements, security review, and explicit approval where a material policy change is required. Proposed numeric values below are initial targets, not claims of tested performance.
 
 ### Monetary policy and hard cap
 
@@ -35,17 +35,17 @@ These are proposed defaults to accelerate architecture review. They are not conf
 
 ### Block and transaction operation
 
-- Proposed initial target block interval: approximately 5 seconds, subject to private-testnet latency and validator performance measurements.
-- Proposed conservative initial maximum block size: 4 MiB, subject to load testing and review of the selected SDK/CometBFT release.
+- Approved initial target block interval: approximately 5 seconds, subject to private-testnet latency and validator performance measurements.
+- Approved conservative initial maximum block size: 4 MiB, subject to load testing and review of the selected SDK/CometBFT release.
 - Set a finite per-block gas limit and transaction-size limit before testnet launch; derive final values from benchmarks rather than guessing now.
 - Enable transaction indexing and expose standard SDK query interfaces, with public RPC/API endpoints protected by rate limits and operational monitoring.
 
 ### Governance
 
 - Use on-chain governance for parameter changes and treasury/community-pool decisions, subject to explicit authority boundaries.
-- Proposed initial voting period: 7 days.
-- Proposed initial quorum: 33.4% of eligible bonded voting power.
-- Proposed initial pass threshold: more than 50% of non-abstain voting power; proposed veto threshold: 33.4%.
+- Approved initial voting period: 7 days.
+- Approved initial quorum: 33.4% of eligible bonded voting power.
+- Approved initial pass threshold: more than 50% of non-abstain voting power; proposed veto threshold: 33.4%.
 - Governance must not be able to bypass the 21,000,000 HJC hard cap. Any change to monetary-cap enforcement would require a separately designed, transparent, explicitly approved upgrade process.
 
 ### Security and operations
@@ -57,14 +57,15 @@ These are proposed defaults to accelerate architecture review. They are not conf
 ## Pending decisions
 
 - Validator parameters (deliberately deferred for a later focused review): minimum self-delegation, unbonding period, commission rules, validator-set limits, and detailed slashing parameters.
-- Approval or revision of the draft monetary policy, including genesis allocation, reward reserve, vesting, and fee treatment.
-- Approval or revision of draft block/transaction and governance parameters.
+- Detailed monetary implementation: genesis allocation amounts, reward-reserve size, vesting schedule, fee distribution, fee burning, and exact mint-path design.
+- Benchmark-derived gas and transaction-size limits, plus validation of the proposed block-size and timing targets.
+- Detailed governance authority boundaries and parameter configuration.
 - Network identity and configuration: chain ID, address prefix configuration details, peer discovery, RPC endpoints, and upgrade policy.
 - Exact Cosmos SDK and CometBFT versions, selected only after verifying compatibility with the chosen scaffolding/toolchain and Go version.
 
 ## Stage gate
 
-Stage 1 must remain **in progress** until the remaining architecture decisions are documented and approved. Draft recommendations are not approvals. Do not begin Stage 2 or mark Stage 1 complete before that gate is satisfied.
+Stage 1 must remain **in progress** until the remaining architecture decisions are documented, compatibility is checked, and the stage gate is explicitly reviewed. Approved starting recommendations are not evidence of implementation or performance testing. Do not mark Stage 1 complete before that gate is satisfied.
 
 ## Safety and migration note
 
