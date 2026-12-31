@@ -56,10 +56,12 @@ These defaults do not finalize genesis. Initial public distribution, detailed mi
    - Genesis: testnet genesis may use disposable test allocations only. Public genesis parameters remain a launch gate, not a reason to invent a public token allocation during architecture.
    - Scope boundary: this stage records the agreed design baseline only. It does not claim that the app builds, the coin cap is implemented, or a testnet operates; those are verified in later stages.
 
-2. **Build blockchain application — NOT VERIFIED**
+2. **Build blockchain application — IN PROGRESS / NOT VERIFIED**
    - Application and node command scaffolding exist in `hjc/`.
-   - Generated protobuf Go sources appear to be absent from the tracked source tree.
-   - A clean build and test run of the Cosmos SDK module is required before this stage can pass.
+   - The tracked tree contains the HJC module `.proto` definitions, but generated protobuf Go files were not present in the inspected source tree.
+   - The repository's existing root Go workflow tested only `hjc-chain/`; a separate CI job has now been added to build, test, and vet the canonical `hjc/` Cosmos SDK module.
+   - The new canonical-app CI job has not yet produced a successful run. Dependency resolution, protobuf generation, compilation, tests, and vet therefore remain unverified.
+   - Stage 2 cannot be marked complete until the canonical CI job passes and the same build/test process is reproducible in the development environment.
 
 3. **Implement HJC native coin — NOT COMPLETE**
    - The standard Cosmos SDK bank module is configured.
