@@ -10,6 +10,8 @@ replace (
 	// fix libp2p/webtransport incompatibility with quic-go v0.62+ (pulled by the buf tool)
 	github.com/libp2p/go-libp2p => github.com/libp2p/go-libp2p v0.50.0
 	github.com/quic-go/webtransport-go => github.com/quic-go/webtransport-go v0.13.0
+	github.com/quic-go/quic-go => github.com/quic-go/quic-go v0.65.0
+	github.com/nunnatsa/ginkgolinter => github.com/nunnatsa/ginkgolinter v0.19.1
 )
 
 require (
