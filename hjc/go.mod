@@ -11,7 +11,6 @@ replace (
 	github.com/libp2p/go-libp2p => github.com/libp2p/go-libp2p v0.50.0
 	github.com/quic-go/webtransport-go => github.com/quic-go/webtransport-go v0.13.0
 	github.com/quic-go/quic-go => github.com/quic-go/quic-go v0.62.0
-	github.com/nunnatsa/ginkgolinter => github.com/nunnatsa/ginkgolinter v0.19.1
 )
 
 require (
@@ -31,10 +30,6 @@ require (
 	github.com/cometbft/cometbft v0.40.0
 	github.com/cosmos/cosmos-db v1.1.3
 	github.com/golang/protobuf v1.5.4
-	github.com/nunnatsa/ginkgolinter v0.19.1
-	go.opentelemetry.io/contrib/bridges/otelslog v0.21.0
-	go.opentelemetry.io/otel/log v1.47.0
-	go.opentelemetry.io/otel/sdk/log v1.47.0
 	github.com/gorilla/mux v1.8.1
 	github.com/grpc-ecosystem/grpc-gateway v1.16.0
 	github.com/quic-go/quic-go v0.62.0
@@ -48,16 +43,3 @@ require (
 	google.golang.org/protobuf v1.36.11
 )
 
-tool (
-	
-	"github.com/bufbuild/buf/cmd/buf"
-	"github.com/cosmos/gogoproto/protoc-gen-gocosmos"
-	"github.com/cosmos/gogoproto/protoc-gen-gogo"
-	"github.com/cosmos/cosmos-proto/cmd/protoc-gen-go-pulsar"
-	"google.golang.org/grpc/cmd/protoc-gen-go-grpc"
-	"google.golang.org/protobuf/cmd/protoc-gen-go"
-	"github.com/grpc-ecosystem/grpc-gateway/protoc-gen-grpc-gateway"
-	"github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-openapiv2"
-	"golang.org/x/tools/cmd/goimports"
-	"github.com/golangci/golangci-lint/cmd/golangci-lint"
-)
