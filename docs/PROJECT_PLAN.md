@@ -11,6 +11,9 @@
 - Maximum supply target: 21,000,000 HJC.
 - The limit must be enforced by consensus-critical application code.
 - Public sale: not planned.
+- Approved denomination: `uhjc` (base denomination).
+- Approved display precision: 6 decimal places (`1 HJC = 1,000,000 uhjc`).
+- The Cosmos SDK bond denomination is configured as `uhjc`; bank denomination metadata and consensus-critical 21,000,000 HJC supply-cap enforcement still need implementation and tests.
 
 The base denomination, decimal precision, initial distribution, minting policy, and staking denomination must be explicitly approved and implemented before genesis is finalized. A value written in this plan is not proof that the limit is enforced.
 
