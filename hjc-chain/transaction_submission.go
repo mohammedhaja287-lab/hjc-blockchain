@@ -15,14 +15,27 @@ func submitHJCTransaction(ctx context.Context, node host.Host, tx Transaction) (
 	submissionMutex.Lock()
 	defer submissionMutex.Unlock()
 
+	if tx.ID == "" {
+		tx.ID = generateTransactionID(tx)
+	}
 	if !processTransaction(tx) {
 		return Block{}, fmt.Errorf("transaction rejected")
 	}
-	if len(transactionHistory) == 0 {
-		return Block{}, fmt.Errorf("transaction history is empty")
-	}
 
-	committedTx := transactionHistory[len(transactionHistory)-1]
+	blockchainMutex.Lock()
+	var committedTx Transaction
+	found := false
+	for _, savedTx := range transactionHistory {
+		if savedTx.ID == tx.ID {
+			committedTx = savedTx
+			found = true
+			break
+		}
+	}
+	blockchainMutex.Unlock()
+	if !found {
+		return Block{}, fmt.Errorf("submitted transaction was not found in history")
+	}
 	data, err := json.Marshal(committedTx)
 	if err != nil {
 		return Block{}, fmt.Errorf("encode transaction: %w", err)
@@ -37,11 +50,21 @@ func submitHJCSignedTransaction(ctx context.Context, node host.Host, tx SignedTr
 	if !processSignedTransaction(tx) {
 		return Block{}, fmt.Errorf("signed transaction rejected")
 	}
-	if len(signedTransactionHistory) == 0 {
-		return Block{}, fmt.Errorf("signed transaction history is empty")
-	}
 
-	committedTx := signedTransactionHistory[len(signedTransactionHistory)-1]
+	blockchainMutex.Lock()
+	var committedTx SignedTransaction
+	found := false
+	for _, savedTx := range signedTransactionHistory {
+		if savedTx.ID == tx.ID {
+			committedTx = savedTx
+			found = true
+			break
+		}
+	}
+	blockchainMutex.Unlock()
+	if !found {
+		return Block{}, fmt.Errorf("submitted signed transaction was not found in history")
+	}
 	data, err := json.Marshal(committedTx)
 	if err != nil {
 		return Block{}, fmt.Errorf("encode signed transaction: %w", err)
