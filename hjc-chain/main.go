@@ -199,6 +199,9 @@ func loadState() error {
 }
 
 func processTransaction(tx Transaction) bool {
+	blockchainMutex.Lock()
+	defer blockchainMutex.Unlock()
+
 	if tx.Amount <= 0 || tx.From == tx.To {
 		return false
 	}
@@ -237,6 +240,9 @@ func processSignedTransaction(tx SignedTransaction) bool {
 		fmt.Println("Rejected: invalid signed transaction")
 		return false
 	}
+
+	blockchainMutex.Lock()
+	defer blockchainMutex.Unlock()
 
 	for _, existing := range signedTransactionHistory {
 		if existing.ID == tx.ID {
