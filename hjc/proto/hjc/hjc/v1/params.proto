@@ -1,0 +1,14 @@
+syntax = "proto3";
+package hjc.hjc.v1;
+
+import "amino/amino.proto";
+import "gogoproto/gogo.proto";
+
+option go_package = "hjc/x/hjc/types";
+
+// Params defines the parameters for the module.
+message Params {
+  option (amino.name) = "hjc/x/hjc/Params";
+  option (gogoproto.equal) = true;
+  
+}

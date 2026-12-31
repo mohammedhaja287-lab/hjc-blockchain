@@ -31,10 +31,13 @@ type Block struct {
 	Hash      string
 }
 
+var blockchain []Block
+
 type PersistentState struct {
 	Balances           map[string]int
 	Transactions       []Transaction
 	SignedTransactions []SignedTransaction
+	Blockchain         []Block
 }
 
 var transactionHistory []Transaction
@@ -321,4 +324,22 @@ func main() {
 	}
 
 	fmt.Println("\nHJC state saved in transactions.json")
+}
+
+func validateBlockchain(blockchain []Block) bool {
+	if len(blockchain) == 0 {
+		return false
+	}
+	if blockchain[0].Index != 0 {
+		return false
+	}
+	if blockchain[0].Hash != calculateHash(blockchain[0]) {
+		return false
+	}
+	for i := 1; i < len(blockchain); i++ {
+		if !validateBlock(blockchain[i], blockchain[i-1]) {
+			return false
+		}
+	}
+	return true
 }

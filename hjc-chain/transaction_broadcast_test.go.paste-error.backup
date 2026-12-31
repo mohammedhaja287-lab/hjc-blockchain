@@ -1,0 +1,139 @@
+package main
+
+import (
+"context"
+"encoding/json"
+"fmt"
+"os"
+"sync"
+"testing"
+"time"
+
+libp2p "github.com/libp2p/go-libp2p"
+"github.com/libp2p/go-libp2p/core/network"
+"github.com/libp2p/go-libp2p/core/peer"
+)
+
+func TestTransactionSubmissionBroadcastsBlock(t *testing.T) {
+originalFile, err := os.ReadFile("transactions.json")
+if err != nil {
+fo, err := os.Stat("transactions.json")
+if err != nil {
+ces := make(map[string]int)
+for k, v := range balances {
+ces[k] = v
+}
+oldTransactions := append([]Transaction(nil), transactionHistory...)
+
+blockchainMutex.Lock()
+oldChain := append([]Block(nil), blockchain...)
+blockchainMutex.Unlock()
+
+defer func() {
+ces = oldBalances
+sactionHistory = oldTransactions
+
+Mutex.Lock()
+ = oldChain
+Mutex.Unlock()
+
+err := os.WriteFile("transactions.json", originalFile, fileInfo.Mode().Perm()); err != nil {
+not restore transactions.json: %v", err)
+ode1, err := libp2p.New()
+if err != nil {
+node1.Close()
+
+node2, err := libp2p.New()
+if err != nil {
+node2.Close()
+
+genesis := Block{
+dex:     0,
+time.Now().UTC().Format(time.RFC3339Nano),
+     "HJC Genesis Block",
+ "0",
+}
+genesis.Hash = calculateHash(genesis)
+
+blockchainMutex.Lock()
+blockchain = []Block{genesis}
+blockchainMutex.Unlock()
+
+var receiverMu sync.Mutex
+receiverChain := []Block{genesis}
+received := make(chan Block, 1)
+
+node2.SetStreamHandler(HJCBlockProtocolID, func(stream network.Stream) {
+stream.Close()
+
+receivedBlock Block
+err := json.NewDecoder(stream).Decode(&receivedBlock); err != nil {
+could not decode block: %v", err)
+
+receiverMu.Unlock()
+
+:= receiverChain[len(receiverChain)-1]
+!validateBlock(receivedBlock, previous) {
+rejected invalid block")
+
+ = append(receiverChain, receivedBlock)
+<- receivedBlock
+})
+
+ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+defer cancel()
+
+addrInfo := peer.AddrInfo{
+   node2.ID(),
+node2.Addrs(),
+}
+
+if err := node1.Connect(ctx, addrInfo); err != nil {
+not connect peers: %v", err)
+}
+
+from := "HJC-WALLET-001"
+to := "HJC-WALLET-002"
+
+if balances[from] < 1 {
+to = to, from
+}
+if balances[from] < 1 {
+either wallet has enough balance")
+}
+
+tx := Transaction{
+       fmt.Sprintf("stage14-broadcast-%d", time.Now().UnixNano()),
+     from,
+       to,
+t:    1,
+time.Now().UTC().Format(time.RFC3339),
+}
+
+block, err := submitHJCTransaction(ctx, node1, tx)
+if err != nil {
+saction submission failed: %v", err)
+}
+
+select {
+case receivedBlock := <-received:
+receivedBlock.Hash != block.Hash {
+block hash does not match submitted block")
+<-ctx.Done():
+did not receive the transaction block before timeout")
+}
+
+receiverMu.Lock()
+valid := validateBlockchain(receiverChain)
+receiverLength := len(receiverChain)
+receiverMu.Unlock()
+
+if !valid {
+blockchain is invalid")
+}
+if receiverLength != 2 {
+2 receiver blocks, got %d", receiverLength)
+}
+
+t.Log("Transaction submitted, block created, broadcast, received, and validated successfully")
+}

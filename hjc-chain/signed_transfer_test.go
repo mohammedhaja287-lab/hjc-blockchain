@@ -134,3 +134,12 @@ func TestRejectDuplicateSignedTransfer(t *testing.T) {
 		t.Fatal("duplicate transaction was recorded")
 	}
 }
+
+func TestRejectMismatchedSenderPublicKey(t *testing.T) {
+	sender, receiver := setupSignedTransferTest(t)
+	tx := makeTestSignedTransfer(t, sender, receiver)
+	tx.PublicKey = append([]byte(nil), receiver.PublicKey...)
+	if VerifySignedTransaction(tx) {
+		t.Fatal("mismatched sender public key should be rejected")
+	}
+}

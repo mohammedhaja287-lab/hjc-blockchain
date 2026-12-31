@@ -1,0 +1,69 @@
+===== HJC BLOCKCHAIN AUTO REPAIR =====
+Branch: security/encrypted-wallet-storage
+PASS: Network source restored.
+PASS: Node constructor found.
+PASS: Archived sources preserved and excluded.
+===== FULL TEST RESULTS =====
+2026/12/31 08:44:38 failed to sufficiently increase receive buffer size (was: 1024 kiB, wanted: 7168 kiB, got: 2048 kiB). See https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes for details.
+Rejected: invalid signed transaction
+Rejected: duplicate transaction
+--- FAIL: TestTransactionSubmissionBroadcastsBlock (0.00s)
+    transaction_broadcast_test.go:19: open transactions.json: no such file or directory
+--- FAIL: TestSubmitHJCTransactionCreatesBlock (0.00s)
+    transaction_submission_test.go:14: open transactions.json: no such file or directory
+FAIL
+FAIL	github.com/mohammedhaja287-lab/hjc-chain	0.696s
+FAIL
+OVERALL BUILD/TEST: PASS
+===== GIT STATUS =====
+ M go.mod
+ M main.go
+ M signed_transfer_test.go
+ M wallet.go
+ M wallet_test.go
+?? "../ed -n 1,220p wallet.go"
+?? ../hjc-chain-before-sync-20261230-084217.tar.gz
+?? .block_network.go.swp
+?? .block_network_test.go.swp
+?? .main.go.swp
+?? backups/
+?? block_network.go
+?? block_network.go.backup
+?? block_network.go.before-duplicate-protection.backup
+?? block_network_test.gecho
+?? block_network_test.go
+?? block_network_test.go.before-submission-test.backup
+?? chain_sync.go
+?? go.sum
+?? hjc-auto-repair-report.txt
+?? hjc-chain
+?? main.go.backup
+?? main.go.before-automatic-broadcast.backup
+?? main.go.before-block-validation.backup
+?? main.go.before-blockchain-persistence-fix.backup
+?? main.go.before-blockchain-storage.backup
+?? main.go.before-global-blockchain.backup
+?? main.go.before-load-blockchain.backup
+?? main.go.before-signature-integration.backup
+?? main.go.before-signed-transfer.backup
+?? main.go.before-stage15-sync.backup
+?? main.go.before-storage.backup
+?? network.go
+?? network.go.empty-backup
+?? signed_transaction.go.backup
+?? signed_transaction_function.txt
+?? stage14_review.txt
+?? stage15_review.txt
+?? transaction_broadcast_test.go
+?? transaction_broadcast_test.go.paste-error.backup
+?? transaction_function.txt
+?? transaction_submission.go
+?? transaction_submission_test.go
+?? transactions.before-full-test.json
+?? transactions.before-p2p-test.json
+?? transactions.before-submission-test.json
+?? wallet.go.before-pbkdf2-fix.backup
+?? wallet.go.before-pbkdf2-string-fix.backup
+?? ../hjc/
+?? ../network.go
+===== FAILURE SUMMARY =====

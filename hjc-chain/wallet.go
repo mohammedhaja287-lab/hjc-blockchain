@@ -5,9 +5,9 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ed25519"
+	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/pbkdf2"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -18,8 +18,8 @@ import (
 )
 
 const (
-	walletFileVersion = 1
-	walletSaltSize = 16
+	walletFileVersion      = 1
+	walletSaltSize         = 16
 	walletPBKDF2Iterations = 600000
 )
 
@@ -67,7 +67,7 @@ func SaveWallet(path string, wallet Wallet, password []byte) error {
 		return fmt.Errorf("generate wallet salt: %w", err)
 	}
 
-	key, err := pbkdf2.Key(password, salt, walletPBKDF2Iterations, 32, sha256.New)
+	key, err := pbkdf2.Key(sha256.New, string(password), salt, walletPBKDF2Iterations, 32)
 	if err != nil {
 		return fmt.Errorf("derive wallet encryption key: %w", err)
 	}
@@ -94,9 +94,9 @@ func SaveWallet(path string, wallet Wallet, password []byte) error {
 	defer zeroBytes(plain)
 
 	envelope := encryptedWalletFile{
-		Version: walletFileVersion,
-		Salt: salt,
-		Nonce: nonce,
+		Version:    walletFileVersion,
+		Salt:       salt,
+		Nonce:      nonce,
 		Ciphertext: gcm.Seal(nil, nonce, plain, walletFileAAD),
 	}
 	encoded, err := json.Marshal(envelope)
@@ -157,7 +157,7 @@ func LoadWallet(path string, password []byte) (Wallet, error) {
 		return wallet, fmt.Errorf("invalid wallet salt")
 	}
 
-	key, err := pbkdf2.Key(password, envelope.Salt, walletPBKDF2Iterations, 32, sha256.New)
+	key, err := pbkdf2.Key(sha256.New, string(password), envelope.Salt, walletPBKDF2Iterations, 32)
 	if err != nil {
 		return wallet, fmt.Errorf("derive wallet encryption key: %w", err)
 	}

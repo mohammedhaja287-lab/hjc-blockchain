@@ -1,0 +1,193 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"time"
+)
+
+const (
+	CoinName   = "HJC"
+	CoinSymbol = "HJC"
+	MaxSupply  = 21_000_000
+)
+
+type Transaction struct {
+	ID        string
+	From      string
+	To        string
+	Amount    int
+	Timestamp string
+}
+
+type Block struct {
+	Index     int
+	Timestamp string
+	Data      string
+	PrevHash  string
+	Hash      string
+}
+
+var transactionHistory []Transaction
+
+var balances = map[string]int{
+	"HJC-WALLET-001": 1000,
+	"HJC-WALLET-002": 500,
+}
+
+func processTransaction(tx Transaction) bool {
+	if tx.Amount <= 0 {
+		return false
+	}
+
+	if tx.From == tx.To {
+		return false
+	}
+
+	if balances[tx.From] < tx.Amount {
+		return false
+	}
+
+	balances[tx.From] -= tx.Amount
+	balances[tx.To] += tx.Amount
+
+	transactionHistory = append(transactionHistory, tx)
+
+	return true
+}
+
+func calculateHash(block Block) string {
+	record := fmt.Sprintf("%d%s%s%s",
+		block.Index,
+		block.Timestamp,
+		block.Data,
+		block.PrevHash,
+	)
+
+	hash := sha256.Sum256([]byte(record))
+	return hex.EncodeToString(hash[:])
+}
+
+func createBlock(oldBlock Block, data string) Block {
+	newBlock := Block{
+		Index:     oldBlock.Index + 1,
+		Timestamp: time.Now().String(),
+		Data:      data,
+		PrevHash:  oldBlock.Hash,
+	}
+
+	newBlock.Hash = calculateHash(newBlock)
+	return newBlock
+}
+
+func generateTransactionID(tx Transaction) string {
+	record := fmt.Sprintf("%s%s%d%s",
+		tx.From, tx.To, tx.Amount, tx.Timestamp)
+	hash := sha256.Sum256([]byte(record))
+	return hex.EncodeToString(hash[:])
+}
+
+func saveTransactionHistory() error {
+	data, err := json.MarshalIndent(transactionHistory, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile("transactions.json", data, 0644)
+}
+
+func loadTransactionHistory() error {
+	data, err := os.ReadFile("transactions.json")
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	if len(data) == 0 {
+		return nil
+	}
+
+	return json.Unmarshal(data, &transactionHistory)
+}
+
+func main() {
+	genesisBlock := Block{
+		Index:     0,
+		Timestamp: time.Now().String(),
+		Data:      "HJC Genesis Block",
+		PrevHash:  "",
+	}
+
+	genesisBlock.Hash = calculateHash(genesisBlock)
+
+	secondBlock := createBlock(
+		genesisBlock,
+		"Welcome to HJC Network",
+	)
+
+	fmt.Println("===== HJC BLOCKCHAIN =====")
+	fmt.Println("Coin:", CoinName)
+	fmt.Println("Symbol:", CoinSymbol)
+	fmt.Println("Maximum Supply:", MaxSupply)
+	fmt.Printf("%+v\n", genesisBlock)
+	fmt.Printf("%+v\n", secondBlock)
+
+	fmt.Println("\n===== HJC TRANSACTION TEST =====")
+
+	tx := Transaction{
+		From:   "HJC-WALLET-001",
+		To:     "HJC-WALLET-002",
+		Amount: 100,
+	}
+	tx.Timestamp = time.Now().Format(time.RFC3339Nano)
+	tx.ID = generateTransactionID(tx)
+
+	fmt.Println("Balances before transfer:")
+	fmt.Println("Wallet 001:", balances["HJC-WALLET-001"], "HJC")
+	fmt.Println("Wallet 002:", balances["HJC-WALLET-002"], "HJC")
+
+	if processTransaction(tx) {
+		fmt.Println("Transaction successful!")
+		fmt.Println("Transaction ID:", tx.ID)
+		fmt.Println("Timestamp:", tx.Timestamp)
+	} else {
+		fmt.Println("Transaction failed!")
+	}
+
+	fmt.Println("\n===== HJC SECURITY TESTS =====")
+
+	tests := []Transaction{
+		{From: "HJC-WALLET-001", To: "HJC-WALLET-002", Amount: 10000},
+		{From: "HJC-WALLET-001", To: "HJC-WALLET-002", Amount: 0},
+		{From: "HJC-WALLET-001", To: "HJC-WALLET-002", Amount: -50},
+	}
+
+	for i, test := range tests {
+		if processTransaction(test) {
+			fmt.Println("Test", i+1, "FAILED")
+		} else {
+			fmt.Println("Test", i+1, "PASSED: invalid transfer rejected")
+		}
+	}
+
+	fmt.Println("Balances after transfer:")
+	fmt.Println("Wallet 001:", balances["HJC-WALLET-001"], "HJC")
+	fmt.Println("Wallet 002:", balances["HJC-WALLET-002"], "HJC")
+
+	fmt.Println()
+	fmt.Println("===== HJC TRANSACTION HISTORY =====")
+	for i, tx := range transactionHistory {
+		fmt.Println("Transaction:", i+1)
+		fmt.Println("ID:", tx.ID)
+		fmt.Println("From:", tx.From)
+		fmt.Println("To:", tx.To)
+		fmt.Println("Amount:", tx.Amount, CoinSymbol)
+		fmt.Println("Timestamp:", tx.Timestamp)
+		fmt.Println("------------------------------")
+	}
+}

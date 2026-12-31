@@ -1,0 +1,36 @@
+func processSignedTransaction(tx SignedTransaction) bool {
+	if !VerifySignedTransaction(tx) {
+		fmt.Println("Rejected: invalid signed transaction")
+		return false
+	}
+
+	for _, existing := range signedTransactionHistory {
+		if existing.ID == tx.ID {
+			fmt.Println("Rejected: duplicate transaction")
+			return false
+		}
+	}
+
+	if balances[tx.From] < tx.Amount {
+		fmt.Println("Rejected: insufficient balance")
+		return false
+	}
+
+	oldFromBalance := balances[tx.From]
+	oldToBalance := balances[tx.To]
+
+	balances[tx.From] -= tx.Amount
+	balances[tx.To] += tx.Amount
+	signedTransactionHistory = append(signedTransactionHistory, tx)
+
+	if err := saveState(); err != nil {
+		balances[tx.From] = oldFromBalance
+		balances[tx.To] = oldToBalance
+		signedTransactionHistory = signedTransactionHistory[:len(signedTransactionHistory)-1]
+		fmt.Println("Storage error:", err)
+		return false
+	}
+
+	return true
+}
+

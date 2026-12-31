@@ -126,7 +126,6 @@ func TestEncryptedWalletRejectsShortPassword(t *testing.T) {
 	}
 }
 
-
 func TestSignedTransaction(t *testing.T) {
 	sender, err := GenerateWallet()
 	if err != nil {
@@ -137,8 +136,8 @@ func TestSignedTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	tx, err := SignTransaction(sender, SignedTransaction{
-		From: sender.Address,
-		To: receiver.Address,
+		From:   sender.Address,
+		To:     receiver.Address,
 		Amount: 10,
 	})
 	if err != nil {

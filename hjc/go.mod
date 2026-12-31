@@ -1,0 +1,56 @@
+module hjc
+
+go 1.26.5
+
+replace (
+	// replace broken goleveldb
+	github.com/syndtr/goleveldb => github.com/syndtr/goleveldb v1.0.1-0.20210819022825-2ae1ddf74ef7
+	// support for go 1.27 (remove when cosmossdk.io/log/v2 is updated)
+	github.com/bytedance/sonic => github.com/bytedance/sonic v1.15.4
+	// fix libp2p/webtransport incompatibility with quic-go v0.62+ (pulled by the buf tool)
+	github.com/libp2p/go-libp2p => github.com/libp2p/go-libp2p v0.50.0
+	github.com/quic-go/webtransport-go => github.com/quic-go/webtransport-go v0.13.0
+)
+
+require (
+	cosmossdk.io/api v1.1.0
+	cosmossdk.io/client/v2 v2.11.0
+	cosmossdk.io/collections v1.4.0
+	cosmossdk.io/core v1.1.0
+	cosmossdk.io/depinject v1.2.1
+	cosmossdk.io/errors v1.1.0
+	cosmossdk.io/log/v2 v2.1.0
+	cosmossdk.io/math v1.5.3
+	cosmossdk.io/tools/confix v0.2.0-rc.4
+	github.com/cosmos/cosmos-sdk v0.55.0
+	github.com/cosmos/cosmos-sdk/store/v2 v2.0.0
+	github.com/cosmos/gogoproto v1.7.2
+	github.com/cosmos/ibc-go/v11 v11.2.0
+	github.com/cometbft/cometbft v0.40.0
+	github.com/cosmos/cosmos-db v1.1.3
+	github.com/golang/protobuf v1.5.4
+	github.com/gorilla/mux v1.8.1
+	github.com/grpc-ecosystem/grpc-gateway v1.16.0
+	github.com/spf13/cast v1.10.0
+	github.com/spf13/cobra v1.10.2
+	github.com/spf13/pflag v1.0.10
+	github.com/spf13/viper v1.21.0
+	github.com/stretchr/testify v1.11.1
+	google.golang.org/genproto/googleapis/api v0.0.0-20260526163538-3dc84a4a5aaa
+	google.golang.org/grpc v1.82.1
+	google.golang.org/protobuf v1.36.11
+)
+
+tool (
+	
+	"github.com/bufbuild/buf/cmd/buf"
+	"github.com/cosmos/gogoproto/protoc-gen-gocosmos"
+	"github.com/cosmos/gogoproto/protoc-gen-gogo"
+	"github.com/cosmos/cosmos-proto/cmd/protoc-gen-go-pulsar"
+	"google.golang.org/grpc/cmd/protoc-gen-go-grpc"
+	"google.golang.org/protobuf/cmd/protoc-gen-go"
+	"github.com/grpc-ecosystem/grpc-gateway/protoc-gen-grpc-gateway"
+	"github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-openapiv2"
+	"golang.org/x/tools/cmd/goimports"
+	"github.com/golangci/golangci-lint/cmd/golangci-lint"
+)

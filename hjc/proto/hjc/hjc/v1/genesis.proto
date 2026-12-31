@@ -1,0 +1,17 @@
+syntax = "proto3";
+package hjc.hjc.v1;
+
+import "amino/amino.proto";
+import "gogoproto/gogo.proto";
+import "hjc/hjc/v1/params.proto";
+
+option go_package = "hjc/x/hjc/types";
+
+// GenesisState defines the hjc module's genesis state.
+message GenesisState {
+  // params defines all the parameters of the module.
+  Params params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}

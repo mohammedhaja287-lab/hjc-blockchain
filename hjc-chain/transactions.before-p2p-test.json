@@ -1,0 +1,32 @@
+{
+  "Balances": {
+    "HJC-WALLET-001": 900,
+    "HJC-WALLET-002": 600
+  },
+  "Transactions": [
+    {
+      "ID": "3b87dd2e86adefffcf674b26c11acc5381c5a47287e13ba04b005e5819379381",
+      "From": "HJC-WALLET-001",
+      "To": "HJC-WALLET-002",
+      "Amount": 100,
+      "Timestamp": "2026-12-29T13:15:25.815500168Z"
+    }
+  ],
+  "SignedTransactions": null,
+  "Blockchain": [
+    {
+      "Index": 0,
+      "Timestamp": "2026-12-29T20:24:13.210283175Z",
+      "Data": "HJC Genesis Block",
+      "PrevHash": "0",
+      "Hash": "3b7a7ad7126646d9c4140809488227dda167e8440b2193777e7ac402c48eacad"
+    },
+    {
+      "Index": 1,
+      "Timestamp": "2026-12-29T20:24:13.210295208Z",
+      "Data": "Welcome to HJC Network",
+      "PrevHash": "3b7a7ad7126646d9c4140809488227dda167e8440b2193777e7ac402c48eacad",
+      "Hash": "90026f1426b94ecfc4fdbbf629fd88ced86bf59ee8efe4de7dbb06281892a819"
+    }
+  ]
+}

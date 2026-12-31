@@ -1,0 +1,24 @@
+{
+  "Balances": {
+    "HJC-WALLET-001": 1000,
+    "HJC-WALLET-002": 500
+  },
+  "Transactions": null,
+  "SignedTransactions": null,
+  "Blockchain": [
+    {
+      "Index": 0,
+      "Timestamp": "2026-12-30T00:03:36.17927136Z",
+      "Data": "HJC Genesis Block",
+      "PrevHash": "0",
+      "Hash": "35c75e683b96d304621fd5dd1086986594b2ac3fc85468add32a3183a334e581"
+    },
+    {
+      "Index": 1,
+      "Timestamp": "2026-12-30T00:03:36.185149664Z",
+      "Data": "HJC Network Test Block",
+      "PrevHash": "35c75e683b96d304621fd5dd1086986594b2ac3fc85468add32a3183a334e581",
+      "Hash": "8d6bc6c3547728956ab26e303eb74e4f70ebb9ab447bf1f52580d786d7ca72a3"
+    }
+  ]
+}

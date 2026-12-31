@@ -1,0 +1,51 @@
+===== HJC CHAIN DIAGNOSTIC =====
+Date: 2026-12-31T08:50:03+00:00
+Branch: security/encrypted-wallet-storage
+
+===== 1. GO ENVIRONMENT =====
+go version go1.27.3 linux/amd64
+/workspaces/hjc-blockchain/hjc-chain/go.mod
+linux
+amd64
+
+===== 2. FORMAT CHECK =====
+PASS: Go formatting
+
+===== 3. TRANSACTION STORAGE =====
+./transactions.before-submission-test.json
+./transactions.before-full-test.json
+./transactions.before-p2p-test.json
+FAIL: transactions.json missing
+
+===== 4. COMPILE CHECK =====
+ok  	github.com/mohammedhaja287-lab/hjc-chain	0.008s [no tests to run]
+COMPILE_EXIT_CODE=0
+
+===== 5. FULL TESTS =====
+2026/12/31 08:50:06 failed to sufficiently increase receive buffer size (was: 1024 kiB, wanted: 7168 kiB, got: 2048 kiB). See https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes for details.
+Rejected: invalid signed transaction
+Rejected: duplicate transaction
+--- FAIL: TestTransactionSubmissionBroadcastsBlock (0.00s)
+    transaction_broadcast_test.go:19: open transactions.json: no such file or directory
+--- FAIL: TestSubmitHJCTransactionCreatesBlock (0.00s)
+    transaction_submission_test.go:14: open transactions.json: no such file or directory
+FAIL
+FAIL	github.com/mohammedhaja287-lab/hjc-chain	0.740s
+FAIL
+TEST_EXIT_CODE=1
+
+===== 6. FAILURE LOCATIONS =====
+18:FAIL: transactions.json missing
+28:--- FAIL: TestTransactionSubmissionBroadcastsBlock (0.00s)
+29:    transaction_broadcast_test.go:19: open transactions.json: no such file or directory
+30:--- FAIL: TestSubmitHJCTransactionCreatesBlock (0.00s)
+31:    transaction_submission_test.go:14: open transactions.json: no such file or directory
+32:FAIL
+33:FAIL	github.com/mohammedhaja287-lab/hjc-chain	0.740s
+34:FAIL
+37:===== 6. FAILURE LOCATIONS =====
+
+===== FINAL SUMMARY =====
+COMPILE_STATUS=0
+TEST_STATUS=1
+REPORT=hjc-full-diagnostic-report.txt

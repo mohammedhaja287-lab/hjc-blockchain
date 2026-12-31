@@ -1,0 +1,34 @@
+func processTransaction(tx Transaction) bool {
+	if tx.Amount <= 0 || tx.From == tx.To {
+		return false
+	}
+
+	if balances[tx.From] < tx.Amount {
+		return false
+	}
+
+	if tx.ID == "" {
+		tx.ID = generateTransactionID(tx)
+	}
+
+	if tx.Timestamp == "" {
+		tx.Timestamp = time.Now().UTC().Format(time.RFC3339Nano)
+	}
+
+	balances[tx.From] -= tx.Amount
+	balances[tx.To] += tx.Amount
+
+	transactionHistory = append(transactionHistory, tx)
+
+	if err := saveState(); err != nil {
+		balances[tx.From] += tx.Amount
+		balances[tx.To] -= tx.Amount
+		transactionHistory = transactionHistory[:len(transactionHistory)-1]
+
+		fmt.Println("Storage error:", err)
+		return false
+	}
+
+	return true
+}
+

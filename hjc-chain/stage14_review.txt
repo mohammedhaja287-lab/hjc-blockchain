@@ -1,0 +1,324 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"sync"
+
+	"github.com/libp2p/go-libp2p/core/host"
+	"github.com/libp2p/go-libp2p/core/network"
+	"github.com/libp2p/go-libp2p/core/peer"
+)
+
+const HJCBlockProtocolID = "/hjc/block/1.0.0"
+
+var blockchainMutex sync.Mutex
+
+func registerHJCBlockHandler(node host.Host) {
+	node.SetStreamHandler(HJCBlockProtocolID, func(stream network.Stream) {
+		defer stream.Close()
+
+		var block Block
+
+		if err := json.NewDecoder(bufio.NewReader(stream)).Decode(&block); err != nil {
+			fmt.Println("HJC block receive error:", err)
+			return
+		}
+
+		blockchainMutex.Lock()
+		defer blockchainMutex.Unlock()
+
+		if len(blockchain) == 0 {
+			fmt.Println("HJC block rejected: local blockchain is empty")
+			return
+		}
+
+		lastBlock := blockchain[len(blockchain)-1]
+
+		if !validateBlock(block, lastBlock) {
+			fmt.Println("HJC block rejected: validation failed")
+			return
+		}
+
+		blockchain = append(blockchain, block)
+
+		if err := saveState(); err != nil {
+			blockchain = blockchain[:len(blockchain)-1]
+			fmt.Println("HJC block save failed:", err)
+			return
+		}
+
+		fmt.Println("HJC block received, validated and saved:", block.Index)
+	})
+}
+
+func commitAndBroadcastHJCBlock(ctx context.Context, node host.Host, data string) (Block, error) {
+	blockchainMutex.Lock()
+	if len(blockchain) == 0 {
+		blockchainMutex.Unlock()
+		return Block{}, fmt.Errorf("blockchain is empty")
+	}
+	previous := blockchain[len(blockchain)-1]
+	block := createBlock(previous, data)
+	if !validateBlock(block, previous) {
+		blockchainMutex.Unlock()
+		return Block{}, fmt.Errorf("new block failed validation")
+	}
+	blockchain = append(blockchain, block)
+	if err := saveState(); err != nil {
+		blockchain = blockchain[:len(blockchain)-1]
+		blockchainMutex.Unlock()
+		return Block{}, fmt.Errorf("save block: %w", err)
+	}
+	blockchainMutex.Unlock()
+	broadcastHJCBlock(ctx, node, block)
+	return block, nil
+}
+
+func sendHJCBlock(ctx context.Context, node host.Host, target peer.ID, block Block) error {
+	stream, err := node.NewStream(ctx, target, HJCBlockProtocolID)
+	if err != nil {
+		return fmt.Errorf("failed to open HJC block stream: %w", err)
+	}
+	defer stream.Close()
+
+	if err := json.NewEncoder(stream).Encode(block); err != nil {
+		return fmt.Errorf("failed to send HJC block: %w", err)
+	}
+
+	return nil
+}
+
+func broadcastHJCBlock(ctx context.Context, node host.Host, block Block) {
+	for _, target := range node.Network().Peers() {
+		if err := sendHJCBlock(ctx, node, target, block); err != nil {
+			fmt.Println("HJC block broadcast failed to", target, ":", err)
+			continue
+		}
+
+		fmt.Println("HJC block broadcast successfully to:", target)
+	}
+}
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sync"
+
+	"github.com/libp2p/go-libp2p/core/host"
+)
+
+var submissionMutex sync.Mutex
+
+func submitHJCTransaction(ctx context.Context, node host.Host, tx Transaction) (Block, error) {
+	submissionMutex.Lock()
+	defer submissionMutex.Unlock()
+
+	if !processTransaction(tx) {
+		return Block{}, fmt.Errorf("transaction rejected")
+	}
+	if len(transactionHistory) == 0 {
+		return Block{}, fmt.Errorf("transaction history is empty")
+	}
+
+	committedTx := transactionHistory[len(transactionHistory)-1]
+	data, err := json.Marshal(committedTx)
+	if err != nil {
+		return Block{}, fmt.Errorf("encode transaction: %w", err)
+	}
+	return commitAndBroadcastHJCBlock(ctx, node, string(data))
+}
+
+func submitHJCSignedTransaction(ctx context.Context, node host.Host, tx SignedTransaction) (Block, error) {
+	submissionMutex.Lock()
+	defer submissionMutex.Unlock()
+
+	if !processSignedTransaction(tx) {
+		return Block{}, fmt.Errorf("signed transaction rejected")
+	}
+	if len(signedTransactionHistory) == 0 {
+		return Block{}, fmt.Errorf("signed transaction history is empty")
+	}
+
+	committedTx := signedTransactionHistory[len(signedTransactionHistory)-1]
+	data, err := json.Marshal(committedTx)
+	if err != nil {
+		return Block{}, fmt.Errorf("encode signed transaction: %w", err)
+	}
+	return commitAndBroadcastHJCBlock(ctx, node, string(data))
+}
+	return true
+}
+
+func generateTransactionID(tx Transaction) string {
+	record := fmt.Sprintf(
+		"%s%s%d%s",
+		tx.From,
+		tx.To,
+		tx.Amount,
+		time.Now().UTC().Format(time.RFC3339Nano),
+	)
+
+	hash := sha256.Sum256([]byte(record))
+	return hex.EncodeToString(hash[:])
+}
+
+func saveState() error {
+	state := PersistentState{
+		Balances:           balances,
+		Transactions:       transactionHistory,
+		SignedTransactions: signedTransactionHistory,
+		Blockchain:         blockchain,
+	}
+
+	data, err := json.MarshalIndent(state, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	if err := os.WriteFile("transactions.json.tmp", data, 0644); err != nil {
+		return err
+	}
+
+	return os.Rename("transactions.json.tmp", "transactions.json")
+}
+
+func loadState() error {
+	data, err := os.ReadFile("transactions.json")
+
+	if os.IsNotExist(err) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if len(data) == 0 {
+		return nil
+	}
+
+	var state PersistentState
+
+	if err := json.Unmarshal(data, &state); err == nil && state.Balances != nil {
+		balances = state.Balances
+		transactionHistory = state.Transactions
+		signedTransactionHistory = state.SignedTransactions
+
+		if len(state.Blockchain) > 0 {
+			if !validateBlockchain(state.Blockchain) {
+				return fmt.Errorf("saved HJC blockchain is invalid")
+			}
+			blockchain = state.Blockchain
+		}
+
+		return nil
+	}
+
+	// Support an older transaction-history-only JSON file.
+	var oldHistory []Transaction
+
+	if err := json.Unmarshal(data, &oldHistory); err != nil {
+		return fmt.Errorf("cannot read saved HJC data: %w", err)
+	}
+
+	restored := map[string]int{
+		"HJC-WALLET-001": 1000,
+		"HJC-WALLET-002": 500,
+	}
+
+	for _, tx := range oldHistory {
+		if tx.Amount <= 0 || tx.From == tx.To {
+			return fmt.Errorf("invalid saved transaction: %s", tx.ID)
+		}
+
+		if restored[tx.From] < tx.Amount {
+			return fmt.Errorf("insufficient saved balance: %s", tx.From)
+		}
+
+		restored[tx.From] -= tx.Amount
+		restored[tx.To] += tx.Amount
+	}
+
+	balances = restored
+	transactionHistory = oldHistory
+
+	return saveState()
+}
+
+func processTransaction(tx Transaction) bool {
+	if tx.Amount <= 0 || tx.From == tx.To {
+		return false
+	}
+
+	if balances[tx.From] < tx.Amount {
+		return false
+	}
+
+	if tx.ID == "" {
+		tx.ID = generateTransactionID(tx)
+	}
+
+	if tx.Timestamp == "" {
+		tx.Timestamp = time.Now().UTC().Format(time.RFC3339Nano)
+	}
+
+	balances[tx.From] -= tx.Amount
+	balances[tx.To] += tx.Amount
+
+	transactionHistory = append(transactionHistory, tx)
+
+	if err := saveState(); err != nil {
+		balances[tx.From] += tx.Amount
+		balances[tx.To] -= tx.Amount
+		transactionHistory = transactionHistory[:len(transactionHistory)-1]
+
+		fmt.Println("Storage error:", err)
+		return false
+	}
+
+	return true
+}
+
+func processSignedTransaction(tx SignedTransaction) bool {
+	if !VerifySignedTransaction(tx) {
+		fmt.Println("Rejected: invalid signed transaction")
+		return false
+	}
+
+	for _, existing := range signedTransactionHistory {
+		if existing.ID == tx.ID {
+			fmt.Println("Rejected: duplicate transaction")
+			return false
+		}
+	}
+
+	if balances[tx.From] < tx.Amount {
+		fmt.Println("Rejected: insufficient balance")
+		return false
+	}
+
+	oldFromBalance := balances[tx.From]
+	oldToBalance := balances[tx.To]
+
+	balances[tx.From] -= tx.Amount
+	balances[tx.To] += tx.Amount
+	signedTransactionHistory = append(signedTransactionHistory, tx)
+
+	if err := saveState(); err != nil {
+		balances[tx.From] = oldFromBalance
+		balances[tx.To] = oldToBalance
+		signedTransactionHistory = signedTransactionHistory[:len(signedTransactionHistory)-1]
+		fmt.Println("Storage error:", err)
+		return false
+	}
+
+	return true
+}
+
+func main() {
+	if err := loadState(); err != nil {

@@ -1,0 +1,960 @@
+]633;E;echo "===== 1. CURRENT GIT STATUS =====";4c8489be-2ef1-4390-856a-661adb022144]633;C===== 1. CURRENT GIT STATUS =====
+ M go.mod
+ M main.go
+ M signed_transfer_test.go
+ M wallet.go
+ M wallet_test.go
+?? "../ed -n 1,220p wallet.go"
+?? ../hjc-chain-before-sync-20261230-084217.tar.gz
+?? .block_network.go.swp
+?? .block_network_test.go.swp
+?? .main.go.swp
+?? backups/
+?? block_network.go
+?? block_network.go.backup
+?? block_network.go.before-duplicate-protection.backup
+?? block_network_test.gecho
+?? block_network_test.go
+?? block_network_test.go.before-submission-test.backup
+?? chain_sync.go
+?? go.sum
+?? hjc-auto-repair-report.txt
+?? hjc-chain
+?? hjc-final-verification.txt
+?? hjc-full-diagnostic-report.txt
+?? hjc-review-inspection.txt
+?? hjc-security-audit-report.txt
+?? main.go.backup
+?? main.go.before-automatic-broadcast.backup
+?? main.go.before-block-validation.backup
+?? main.go.before-blockchain-persistence-fix.backup
+?? main.go.before-blockchain-storage.backup
+?? main.go.before-global-blockchain.backup
+?? main.go.before-load-blockchain.backup
+?? main.go.before-signature-integration.backup
+?? main.go.before-signed-transfer.backup
+?? main.go.before-stage15-sync.backup
+?? main.go.before-storage.backup
+?? network.go
+?? network.go.empty-backup
+?? signed_transaction.go.backup
+?? signed_transaction_function.txt
+?? stage14_review.txt
+?? stage15_review.txt
+?? transaction_broadcast_test.go
+?? transaction_broadcast_test.go.paste-error.backup
+?? transaction_function.txt
+?? transaction_submission.go
+?? transaction_submission_test.go
+?? transactions.before-full-test.json
+?? transactions.before-p2p-test.json
+?? transactions.before-submission-test.json
+?? transactions.json
+?? wallet.go.before-pbkdf2-fix.backup
+?? wallet.go.before-pbkdf2-string-fix.backup
+?? ../hjc/
+?? ../network.go
+
+===== 2. SECURITY AUDIT REPORT =====
+===== HJC CHAIN SECURITY AUDIT =====
+Date: 2026-12-31T08:57:16+00:00
+Branch: security/encrypted-wallet-storage
+
+===== 1. GO FORMATTING =====
+[PASS] Go formatting applied
+
+===== 2. SECURITY SOURCE SCAN =====
+[REVIEW] Potential security-sensitive code patterns found
+./signed_transaction.go:61:	tx.Signature = ed25519.Sign(wallet.PrivateKey, data)
+./wallet_test.go:58:		!bytes.Equal(loaded.PrivateKey, wallet.PrivateKey) {
+./wallet_test.go:63:func TestEncryptedWalletRejectsWrongPassword(t *testing.T) {
+./wallet_test.go:118:func TestEncryptedWalletRejectsShortPassword(t *testing.T) {
+./network.go:12:		libp2p.ListenAddrStrings("/ip4/0.0.0.0/tcp/0"),
+./wallet.go:31:	PrivateKey ed25519.PrivateKey
+./wallet.go:51:		PrivateKey: privateKey,
+./wallet.go:56:// Passwords must contain at least 12 bytes. The file is written with mode 0600.
+./wallet.go:203:	if len(wallet.PrivateKey) != ed25519.PrivateKeySize {
+./wallet.go:206:	if !bytes.Equal(wallet.PrivateKey.Public().(ed25519.PublicKey), wallet.PublicKey) {
+./wallet.go:219:	return ed25519.Sign(wallet.PrivateKey, message), nil
+
+===== 3. CRYPTOGRAPHY IMPLEMENTATION =====
+Found implementation references: PBKDF2|Argon2|scrypt
+Found implementation references: aes.NewCipher|NewGCM|chacha20poly1305
+Found implementation references: ed25519|ecdsa|rsa.Sign|Sign\(
+Found implementation references: Verify\(|ed25519.Verify|ecdsa.Verify
+Found implementation references: crypto/rand|rand.Read|rand.Reader
+
+===== 4. WALLET AND TRANSACTION TESTS =====
+ok  	github.com/mohammedhaja287-lab/hjc-chain	0.866s
+[PASS] Package tests
+
+===== 5. FULL PROJECT TESTS =====
+ok  	github.com/mohammedhaja287-lab/hjc-chain	0.799s
+[PASS] Full Go test suite
+
+===== 6. RACE DETECTION =====
+ok  	github.com/mohammedhaja287-lab/hjc-chain	9.366s
+[PASS] Race detector
+
+===== 7. GO VET =====
+[PASS] Go vet
+
+===== 8. MODULE INTEGRITY =====
+all modules verified
+[PASS] Go module verification
+
+===== 9. SECURITY REVIEW CHECKLIST =====
+[PASS] Source file present: wallet.go
+[PASS] Source file present: signed_transaction.go
+[PASS] Source file present: transaction_submission.go
+[PASS] Source file present: block_network.go
+[PASS] Source file present: chain_sync.go
+[PASS] Source file present: main.go
+[REVIEW] Cryptographic design and key lifecycle require manual security review
+[REVIEW] Peer authentication and transport security require manual verification
+[REVIEW] Blockchain persistence and recovery require manual verification
+
+===== FINAL SECURITY AUDIT SUMMARY =====
+PASS=12
+FAIL=0
+REVIEW=4
+OVERALL=NOT YET VERIFIED
+Report: hjc-security-audit-report.txt
+
+===== 3. REVIEW AND FAIL LOCATIONS =====
+9:[REVIEW] Potential security-sensitive code patterns found
+48:===== 9. SECURITY REVIEW CHECKLIST =====
+55:[REVIEW] Cryptographic design and key lifecycle require manual security review
+56:[REVIEW] Peer authentication and transport security require manual verification
+57:[REVIEW] Blockchain persistence and recovery require manual verification
+61:FAIL=0
+62:REVIEW=4
+
+===== 4. WALLET SECURITY =====
+     1	package main
+     2	
+     3	import (
+     4		"bytes"
+     5		"crypto/aes"
+     6		"crypto/cipher"
+     7		"crypto/ed25519"
+     8		"crypto/pbkdf2"
+     9		"crypto/rand"
+    10		"crypto/sha256"
+    11		"encoding/hex"
+    12		"encoding/json"
+    13		"errors"
+    14		"fmt"
+    15		"io"
+    16		"os"
+    17		"path/filepath"
+    18	)
+    19	
+    20	const (
+    21		walletFileVersion      = 1
+    22		walletSaltSize         = 16
+    23		walletPBKDF2Iterations = 600000
+    24	)
+    25	
+    26	var walletFileAAD = []byte("HJC encrypted wallet file v1")
+    27	
+    28	type Wallet struct {
+    29		Address    string
+    30		PublicKey  ed25519.PublicKey
+    31		PrivateKey ed25519.PrivateKey
+    32	}
+    33	
+    34	type encryptedWalletFile struct {
+    35		Version    int    `json:"version"`
+    36		Salt       []byte `json:"salt"`
+    37		Nonce      []byte `json:"nonce"`
+    38		Ciphertext []byte `json:"ciphertext"`
+    39	}
+    40	
+    41	func GenerateWallet() (Wallet, error) {
+    42		publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+    43		if err != nil {
+    44			return Wallet{}, err
+    45		}
+    46	
+    47		hash := sha256.Sum256(publicKey)
+    48		return Wallet{
+    49			Address:    hex.EncodeToString(hash[:20]),
+    50			PublicKey:  publicKey,
+    51			PrivateKey: privateKey,
+    52		}, nil
+    53	}
+    54	
+    55	// SaveWallet encrypts the wallet with a password before writing it to disk.
+    56	// Passwords must contain at least 12 bytes. The file is written with mode 0600.
+    57	func SaveWallet(path string, wallet Wallet, password []byte) error {
+    58		if !VerifyWallet(wallet) {
+    59			return fmt.Errorf("invalid wallet")
+    60		}
+    61		if len(password) < 12 {
+    62			return fmt.Errorf("wallet password must contain at least 12 bytes")
+    63		}
+    64	
+    65		salt := make([]byte, walletSaltSize)
+    66		if _, err := io.ReadFull(rand.Reader, salt); err != nil {
+    67			return fmt.Errorf("generate wallet salt: %w", err)
+    68		}
+    69	
+    70		key, err := pbkdf2.Key(sha256.New, string(password), salt, walletPBKDF2Iterations, 32)
+    71		if err != nil {
+    72			return fmt.Errorf("derive wallet encryption key: %w", err)
+    73		}
+    74		defer zeroBytes(key)
+    75	
+    76		block, err := aes.NewCipher(key)
+    77		if err != nil {
+    78			return fmt.Errorf("create wallet cipher: %w", err)
+    79		}
+    80		gcm, err := cipher.NewGCM(block)
+    81		if err != nil {
+    82			return fmt.Errorf("create wallet authenticator: %w", err)
+    83		}
+    84	
+    85		nonce := make([]byte, gcm.NonceSize())
+    86		if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+    87			return fmt.Errorf("generate wallet nonce: %w", err)
+    88		}
+    89	
+    90		plain, err := json.Marshal(wallet)
+    91		if err != nil {
+    92			return fmt.Errorf("encode wallet: %w", err)
+    93		}
+    94		defer zeroBytes(plain)
+    95	
+    96		envelope := encryptedWalletFile{
+    97			Version:    walletFileVersion,
+    98			Salt:       salt,
+    99			Nonce:      nonce,
+   100			Ciphertext: gcm.Seal(nil, nonce, plain, walletFileAAD),
+   101		}
+   102		encoded, err := json.Marshal(envelope)
+   103		if err != nil {
+   104			return fmt.Errorf("encode encrypted wallet: %w", err)
+   105		}
+   106	
+   107		dir := filepath.Dir(path)
+   108		tmp, err := os.CreateTemp(dir, ".hjc-wallet-*.tmp")
+   109		if err != nil {
+   110			return fmt.Errorf("create temporary wallet file: %w", err)
+   111		}
+   112		tmpName := tmp.Name()
+   113		defer os.Remove(tmpName)
+   114	
+   115		if err := tmp.Chmod(0600); err != nil {
+   116			_ = tmp.Close()
+   117			return fmt.Errorf("secure temporary wallet file: %w", err)
+   118		}
+   119		if _, err := tmp.Write(encoded); err != nil {
+   120			_ = tmp.Close()
+   121			return fmt.Errorf("write encrypted wallet: %w", err)
+   122		}
+   123		if err := tmp.Sync(); err != nil {
+   124			_ = tmp.Close()
+   125			return fmt.Errorf("sync encrypted wallet: %w", err)
+   126		}
+   127		if err := tmp.Close(); err != nil {
+   128			return fmt.Errorf("close encrypted wallet: %w", err)
+   129		}
+   130		if err := os.Rename(tmpName, path); err != nil {
+   131			return fmt.Errorf("replace wallet file: %w", err)
+   132		}
+   133		return nil
+   134	}
+   135	
+   136	// LoadWallet decrypts a wallet file and verifies its key pair and address.
+   137	func LoadWallet(path string, password []byte) (Wallet, error) {
+   138		var wallet Wallet
+   139	
+   140		if len(password) < 12 {
+   141			return wallet, fmt.Errorf("wallet password must contain at least 12 bytes")
+   142		}
+   143	
+   144		encoded, err := os.ReadFile(path)
+   145		if err != nil {
+   146			return wallet, err
+   147		}
+   148	
+   149		var envelope encryptedWalletFile
+   150		if err := json.Unmarshal(encoded, &envelope); err != nil {
+   151			return wallet, fmt.Errorf("invalid encrypted wallet file: %w", err)
+   152		}
+   153		if envelope.Version != walletFileVersion {
+   154			return wallet, fmt.Errorf("unsupported wallet file version")
+   155		}
+   156		if len(envelope.Salt) != walletSaltSize {
+   157			return wallet, fmt.Errorf("invalid wallet salt")
+   158		}
+   159	
+   160		key, err := pbkdf2.Key(sha256.New, string(password), envelope.Salt, walletPBKDF2Iterations, 32)
+   161		if err != nil {
+   162			return wallet, fmt.Errorf("derive wallet encryption key: %w", err)
+   163		}
+   164		defer zeroBytes(key)
+   165	
+   166		block, err := aes.NewCipher(key)
+   167		if err != nil {
+   168			return wallet, fmt.Errorf("create wallet cipher: %w", err)
+   169		}
+   170		gcm, err := cipher.NewGCM(block)
+   171		if err != nil {
+   172			return wallet, fmt.Errorf("create wallet authenticator: %w", err)
+   173		}
+   174		if len(envelope.Nonce) != gcm.NonceSize() {
+   175			return wallet, fmt.Errorf("invalid wallet nonce")
+   176		}
+   177	
+   178		plain, err := gcm.Open(nil, envelope.Nonce, envelope.Ciphertext, walletFileAAD)
+   179		if err != nil {
+   180			return wallet, errors.New("wallet decryption failed: incorrect password or damaged file")
+   181		}
+   182		defer zeroBytes(plain)
+   183	
+   184		if err := json.Unmarshal(plain, &wallet); err != nil {
+   185			return Wallet{}, fmt.Errorf("invalid decrypted wallet: %w", err)
+   186		}
+   187		if !VerifyWallet(wallet) {
+   188			return Wallet{}, fmt.Errorf("wallet verification failed")
+   189		}
+   190		return wallet, nil
+   191	}
+   192	
+   193	func zeroBytes(value []byte) {
+   194		for i := range value {
+   195			value[i] = 0
+   196		}
+   197	}
+   198	
+   199	func VerifyWallet(wallet Wallet) bool {
+   200		if len(wallet.PublicKey) != ed25519.PublicKeySize {
+   201			return false
+   202		}
+   203		if len(wallet.PrivateKey) != ed25519.PrivateKeySize {
+   204			return false
+   205		}
+   206		if !bytes.Equal(wallet.PrivateKey.Public().(ed25519.PublicKey), wallet.PublicKey) {
+   207			return false
+   208		}
+   209		hash := sha256.Sum256(wallet.PublicKey)
+   210		expectedAddress := hex.EncodeToString(hash[:20])
+   211		return wallet.Address == expectedAddress
+   212	}
+   213	
+   214	// SignMessage signs data using the wallet's private key.
+   215	func SignMessage(wallet Wallet, message []byte) ([]byte, error) {
+   216		if !VerifyWallet(wallet) {
+   217			return nil, fmt.Errorf("invalid wallet")
+   218		}
+   219		return ed25519.Sign(wallet.PrivateKey, message), nil
+   220	}
+   221	
+   222	// VerifyMessageSignature checks a signature using the public key.
+   223	func VerifyMessageSignature(publicKey, message, signature []byte) bool {
+   224		if len(publicKey) != ed25519.PublicKeySize || len(signature) != ed25519.SignatureSize {
+   225			return false
+   226		}
+   227		return ed25519.Verify(ed25519.PublicKey(publicKey), message, signature)
+   228	}
+
+===== 5. SIGNED TRANSACTION SECURITY =====
+     1	package main
+     2	
+     3	import (
+     4		"crypto/ed25519"
+     5		"crypto/sha256"
+     6		"encoding/hex"
+     7		"encoding/json"
+     8		"fmt"
+     9		"time"
+    10	)
+    11	
+    12	type SignedTransaction struct {
+    13		ID        string
+    14		From      string
+    15		To        string
+    16		Amount    int
+    17		Timestamp string
+    18		PublicKey []byte
+    19		Signature []byte
+    20	}
+    21	
+    22	type transactionPayload struct {
+    23		From      string
+    24		To        string
+    25		Amount    int
+    26		Timestamp string
+    27	}
+    28	
+    29	func SignTransaction(wallet Wallet, tx SignedTransaction) (SignedTransaction, error) {
+    30		if !VerifyWallet(wallet) {
+    31			return SignedTransaction{}, fmt.Errorf("invalid sender wallet")
+    32		}
+    33	
+    34		if tx.From != wallet.Address {
+    35			return SignedTransaction{}, fmt.Errorf("sender address does not match wallet")
+    36		}
+    37	
+    38		if tx.To == "" || tx.From == tx.To || tx.Amount <= 0 {
+    39			return SignedTransaction{}, fmt.Errorf("invalid transaction details")
+    40		}
+    41	
+    42		if tx.Timestamp == "" {
+    43			tx.Timestamp = time.Now().UTC().Format(time.RFC3339Nano)
+    44		}
+    45	
+    46		payload := transactionPayload{
+    47			From:      tx.From,
+    48			To:        tx.To,
+    49			Amount:    tx.Amount,
+    50			Timestamp: tx.Timestamp,
+    51		}
+    52	
+    53		data, err := json.Marshal(payload)
+    54		if err != nil {
+    55			return SignedTransaction{}, err
+    56		}
+    57	
+    58		hash := sha256.Sum256(data)
+    59		tx.ID = hex.EncodeToString(hash[:])
+    60		tx.PublicKey = append(ed25519.PublicKey(nil), wallet.PublicKey...)
+    61		tx.Signature = ed25519.Sign(wallet.PrivateKey, data)
+    62	
+    63		return tx, nil
+    64	}
+    65	
+    66	func VerifySignedTransaction(tx SignedTransaction) bool {
+    67		if tx.Amount <= 0 || tx.From == "" || tx.To == "" || tx.From == tx.To {
+    68			return false
+    69		}
+    70	
+    71		if len(tx.PublicKey) != ed25519.PublicKeySize {
+    72			return false
+    73		}
+    74	
+    75		if len(tx.Signature) != ed25519.SignatureSize {
+    76			return false
+    77		}
+    78	
+    79		hash := sha256.Sum256(tx.PublicKey)
+    80		expectedAddress := hex.EncodeToString(hash[:20])
+    81	
+    82		if tx.From != expectedAddress {
+    83			return false
+    84		}
+    85	
+    86		payload := transactionPayload{
+    87			From:      tx.From,
+    88			To:        tx.To,
+    89			Amount:    tx.Amount,
+    90			Timestamp: tx.Timestamp,
+    91		}
+    92	
+    93		data, err := json.Marshal(payload)
+    94		if err != nil {
+    95			return false
+    96		}
+    97	
+    98		hash = sha256.Sum256(data)
+    99		expectedID := hex.EncodeToString(hash[:])
+   100	
+   101		if tx.ID != expectedID {
+   102			return false
+   103		}
+   104	
+   105		return ed25519.Verify(ed25519.PublicKey(tx.PublicKey), data, tx.Signature)
+   106	}
+
+===== 6. PEER AND BLOCK NETWORK SECURITY =====
+     1	package main
+     2	
+     3	import (
+     4		"bufio"
+     5		"context"
+     6		"encoding/json"
+     7		"fmt"
+     8		"sync"
+     9	
+    10		"github.com/libp2p/go-libp2p/core/host"
+    11		"github.com/libp2p/go-libp2p/core/network"
+    12		"github.com/libp2p/go-libp2p/core/peer"
+    13	)
+    14	
+    15	const HJCBlockProtocolID = "/hjc/block/1.0.0"
+    16	
+    17	var blockchainMutex sync.Mutex
+    18	
+    19	func registerHJCBlockHandler(node host.Host) {
+    20		node.SetStreamHandler(HJCBlockProtocolID, func(stream network.Stream) {
+    21			defer stream.Close()
+    22	
+    23			var block Block
+    24	
+    25			if err := json.NewDecoder(bufio.NewReader(stream)).Decode(&block); err != nil {
+    26				fmt.Println("HJC block receive error:", err)
+    27				return
+    28			}
+    29	
+    30			blockchainMutex.Lock()
+    31			defer blockchainMutex.Unlock()
+    32	
+    33			if len(blockchain) == 0 {
+    34				fmt.Println("HJC block rejected: local blockchain is empty")
+    35				return
+    36			}
+    37	
+    38			lastBlock := blockchain[len(blockchain)-1]
+    39	
+    40			if !validateBlock(block, lastBlock) {
+    41				fmt.Println("HJC block rejected: validation failed")
+    42				return
+    43			}
+    44	
+    45			blockchain = append(blockchain, block)
+    46	
+    47			if err := saveState(); err != nil {
+    48				blockchain = blockchain[:len(blockchain)-1]
+    49				fmt.Println("HJC block save failed:", err)
+    50				return
+    51			}
+    52	
+    53			fmt.Println("HJC block received, validated and saved:", block.Index)
+    54		})
+    55	}
+    56	
+    57	func commitAndBroadcastHJCBlock(ctx context.Context, node host.Host, data string) (Block, error) {
+    58		blockchainMutex.Lock()
+    59		if len(blockchain) == 0 {
+    60			blockchainMutex.Unlock()
+    61			return Block{}, fmt.Errorf("blockchain is empty")
+    62		}
+    63		previous := blockchain[len(blockchain)-1]
+    64		block := createBlock(previous, data)
+    65		if !validateBlock(block, previous) {
+    66			blockchainMutex.Unlock()
+    67			return Block{}, fmt.Errorf("new block failed validation")
+    68		}
+    69		blockchain = append(blockchain, block)
+    70		if err := saveState(); err != nil {
+    71			blockchain = blockchain[:len(blockchain)-1]
+    72			blockchainMutex.Unlock()
+    73			return Block{}, fmt.Errorf("save block: %w", err)
+    74		}
+    75		blockchainMutex.Unlock()
+    76		broadcastHJCBlock(ctx, node, block)
+    77		return block, nil
+    78	}
+    79	
+    80	func sendHJCBlock(ctx context.Context, node host.Host, target peer.ID, block Block) error {
+    81		stream, err := node.NewStream(ctx, target, HJCBlockProtocolID)
+    82		if err != nil {
+    83			return fmt.Errorf("failed to open HJC block stream: %w", err)
+    84		}
+    85		defer stream.Close()
+    86	
+    87		if err := json.NewEncoder(stream).Encode(block); err != nil {
+    88			return fmt.Errorf("failed to send HJC block: %w", err)
+    89		}
+    90	
+    91		return nil
+    92	}
+    93	
+    94	func broadcastHJCBlock(ctx context.Context, node host.Host, block Block) {
+    95		for _, target := range node.Network().Peers() {
+    96			if err := sendHJCBlock(ctx, node, target, block); err != nil {
+    97				fmt.Println("HJC block broadcast failed to", target, ":", err)
+    98				continue
+    99			}
+   100	
+   101			fmt.Println("HJC block broadcast successfully to:", target)
+   102		}
+   103	}
+
+===== 7. CHAIN SYNCHRONIZATION =====
+     1	package main
+     2	
+     3	import (
+     4		"context"
+     5		"encoding/json"
+     6		"fmt"
+     7	
+     8		"github.com/libp2p/go-libp2p/core/host"
+     9		"github.com/libp2p/go-libp2p/core/network"
+    10		"github.com/libp2p/go-libp2p/core/peer"
+    11	)
+    12	
+    13	const HJCChainSyncProtocolID = "/hjc/chain-sync/1.0.0"
+    14	
+    15	const HJCChainSyncBatchSize = 100
+    16	
+    17	type HJCChainSyncRequest struct {
+    18		StartIndex int
+    19		MaxBlocks  int
+    20	}
+    21	
+    22	type HJCChainSyncResponse struct {
+    23		GenesisHash string
+    24		LatestIndex int
+    25		Blocks      []Block
+    26		Error       string
+    27	}
+    28	
+    29	func registerHJCChainSyncHandler(node host.Host) {
+    30		node.SetStreamHandler(HJCChainSyncProtocolID, func(stream network.Stream) {
+    31			defer stream.Close()
+    32	
+    33			var request HJCChainSyncRequest
+    34	
+    35			if err := json.NewDecoder(stream).Decode(&request); err != nil {
+    36				fmt.Println("HJC chain sync request error:", err)
+    37				return
+    38			}
+    39	
+    40			if request.StartIndex < 0 {
+    41				request.StartIndex = 0
+    42			}
+    43	
+    44			if request.MaxBlocks <= 0 || request.MaxBlocks > HJCChainSyncBatchSize {
+    45				request.MaxBlocks = HJCChainSyncBatchSize
+    46			}
+    47	
+    48			blockchainMutex.Lock()
+    49	
+    50			response := HJCChainSyncResponse{}
+    51	
+    52			if len(blockchain) == 0 {
+    53				response.Error = "local blockchain is empty"
+    54			} else if request.StartIndex > len(blockchain) {
+    55				response.Error = "requested block index is beyond local chain"
+    56			} else {
+    57				response.GenesisHash = blockchain[0].Hash
+    58				response.LatestIndex = len(blockchain) - 1
+    59	
+    60				endIndex := request.StartIndex + request.MaxBlocks
+    61				if endIndex > len(blockchain) {
+    62					endIndex = len(blockchain)
+    63				}
+    64	
+    65				response.Blocks = append(
+    66					[]Block(nil),
+    67					blockchain[request.StartIndex:endIndex]...,
+    68				)
+    69			}
+    70	
+    71			blockchainMutex.Unlock()
+    72	
+    73			if err := json.NewEncoder(stream).Encode(response); err != nil {
+    74				fmt.Println("HJC chain sync response error:", err)
+    75				return
+    76			}
+    77	
+    78			fmt.Println("HJC chain sync response sent")
+    79		})
+    80	}
+    81	
+    82	func requestHJCChainSync(
+    83		ctx context.Context,
+    84		node host.Host,
+    85		remotePeer peer.ID,
+    86		startIndex int,
+    87	) (HJCChainSyncResponse, error) {
+    88		stream, err := node.NewStream(ctx, remotePeer, HJCChainSyncProtocolID)
+    89		if err != nil {
+    90			return HJCChainSyncResponse{}, fmt.Errorf("open chain sync stream: %w", err)
+    91		}
+    92		defer stream.Close()
+    93	
+    94		request := HJCChainSyncRequest{
+    95			StartIndex: startIndex,
+    96			MaxBlocks:  HJCChainSyncBatchSize,
+    97		}
+    98	
+    99		if err := json.NewEncoder(stream).Encode(request); err != nil {
+   100			return HJCChainSyncResponse{}, fmt.Errorf("send chain sync request: %w", err)
+   101		}
+   102	
+   103		var response HJCChainSyncResponse
+   104	
+   105		if err := json.NewDecoder(stream).Decode(&response); err != nil {
+   106			return HJCChainSyncResponse{}, fmt.Errorf("read chain sync response: %w", err)
+   107		}
+   108	
+   109		if response.Error != "" {
+   110			return response, fmt.Errorf("remote chain sync error: %s", response.Error)
+   111		}
+   112	
+   113		return response, nil
+   114	}
+   115	
+   116	func syncHJCChainFromPeer(
+   117		ctx context.Context,
+   118		node host.Host,
+   119		remotePeer peer.ID,
+   120	) error {
+   121		for {
+   122			blockchainMutex.Lock()
+   123	
+   124			if len(blockchain) == 0 {
+   125				blockchainMutex.Unlock()
+   126				return fmt.Errorf("local blockchain is empty")
+   127			}
+   128	
+   129			startIndex := len(blockchain)
+   130			genesisHash := blockchain[0].Hash
+   131			blockchainMutex.Unlock()
+   132	
+   133			response, err := requestHJCChainSync(
+   134				ctx,
+   135				node,
+   136				remotePeer,
+   137				startIndex,
+   138			)
+   139			if err != nil {
+   140				return err
+   141			}
+   142	
+   143			if response.GenesisHash != genesisHash {
+   144				return fmt.Errorf("peer has a different genesis block")
+   145			}
+   146	
+   147			if response.LatestIndex < startIndex {
+   148				return nil
+   149			}
+   150			if len(response.Blocks) > HJCChainSyncBatchSize {
+   151				return fmt.Errorf("peer returned too many blocks")
+   152			}
+   153	
+   154			if startIndex+len(response.Blocks)-1 > response.LatestIndex {
+   155				return fmt.Errorf("peer returned blocks beyond its latest index")
+   156			}
+   157	
+   158			if len(response.Blocks) == 0 {
+   159				return fmt.Errorf("peer returned no blocks while blocks are missing")
+   160			}
+   161	
+   162			blockchainMutex.Lock()
+   163	
+   164			if len(blockchain) != startIndex {
+   165				blockchainMutex.Unlock()
+   166				return fmt.Errorf("local blockchain changed during synchronization")
+   167			}
+   168	
+   169			candidate := append([]Block(nil), blockchain...)
+   170	
+   171			for _, block := range response.Blocks {
+   172				previousBlock := candidate[len(candidate)-1]
+   173	
+   174				if !validateBlock(block, previousBlock) {
+   175					blockchainMutex.Unlock()
+   176					return fmt.Errorf("invalid block received at index %d", block.Index)
+   177				}
+   178	
+   179				candidate = append(candidate, block)
+   180			}
+   181	
+   182			previousBlockchain := blockchain
+   183			blockchain = candidate
+   184	
+   185			if err := saveState(); err != nil {
+   186				blockchain = previousBlockchain
+   187				blockchainMutex.Unlock()
+   188				return fmt.Errorf("save synchronized blockchain: %w", err)
+   189			}
+   190	
+   191			blockchainMutex.Unlock()
+   192		}
+   193	}
+
+===== 8. PERSISTENCE =====
+    95		)
+    96	
+    97		hash := sha256.Sum256([]byte(record))
+    98		return hex.EncodeToString(hash[:])
+    99	}
+   100	
+   101	func saveState() error {
+   102		state := PersistentState{
+   103			Balances:           balances,
+   104			Transactions:       transactionHistory,
+   105			SignedTransactions: signedTransactionHistory,
+   106		}
+   107	
+   108		data, err := json.MarshalIndent(state, "", "  ")
+   109		if err != nil {
+   110			return err
+   111		}
+   112	
+   113		if err := os.WriteFile("transactions.json.tmp", data, 0644); err != nil {
+   114			return err
+   115		}
+   116	
+   117		return os.Rename("transactions.json.tmp", "transactions.json")
+   118	}
+   119	
+   120	func loadState() error {
+   121		data, err := os.ReadFile("transactions.json")
+   122	
+   123		if os.IsNotExist(err) {
+   124			return nil
+   125		}
+   126	
+   127		if err != nil {
+   128			return err
+   129		}
+   130	
+   131		if len(data) == 0 {
+   132			return nil
+   133		}
+   134	
+   135		var state PersistentState
+   136	
+   137		if err := json.Unmarshal(data, &state); err == nil && state.Balances != nil {
+   138			balances = state.Balances
+   139			transactionHistory = state.Transactions
+   140			signedTransactionHistory = state.SignedTransactions
+   141			return nil
+   142		}
+   143	
+   144		// Support an older transaction-history-only JSON file.
+   145		var oldHistory []Transaction
+   146	
+   147		if err := json.Unmarshal(data, &oldHistory); err != nil {
+   148			return fmt.Errorf("cannot read saved HJC data: %w", err)
+   149		}
+   150	
+   151		restored := map[string]int{
+   152			"HJC-WALLET-001": 1000,
+   153			"HJC-WALLET-002": 500,
+   154		}
+   155	
+   156		for _, tx := range oldHistory {
+   157			if tx.Amount <= 0 || tx.From == tx.To {
+   158				return fmt.Errorf("invalid saved transaction: %s", tx.ID)
+   159			}
+   160	
+   161			if restored[tx.From] < tx.Amount {
+   162				return fmt.Errorf("insufficient saved balance: %s", tx.From)
+   163			}
+   164	
+   165			restored[tx.From] -= tx.Amount
+
+===== 9. SECURITY-RELATED CODE LOCATIONS =====
+./chain_sync.go:174:			if !validateBlock(block, previousBlock) {
+./signed_transaction.go:4:	"crypto/ed25519"
+./signed_transaction.go:5:	"crypto/sha256"
+./signed_transaction.go:12:type SignedTransaction struct {
+./signed_transaction.go:19:	Signature []byte
+./signed_transaction.go:29:func SignTransaction(wallet Wallet, tx SignedTransaction) (SignedTransaction, error) {
+./signed_transaction.go:30:	if !VerifyWallet(wallet) {
+./signed_transaction.go:31:		return SignedTransaction{}, fmt.Errorf("invalid sender wallet")
+./signed_transaction.go:35:		return SignedTransaction{}, fmt.Errorf("sender address does not match wallet")
+./signed_transaction.go:39:		return SignedTransaction{}, fmt.Errorf("invalid transaction details")
+./signed_transaction.go:53:	data, err := json.Marshal(payload)
+./signed_transaction.go:55:		return SignedTransaction{}, err
+./signed_transaction.go:60:	tx.PublicKey = append(ed25519.PublicKey(nil), wallet.PublicKey...)
+./signed_transaction.go:61:	tx.Signature = ed25519.Sign(wallet.PrivateKey, data)
+./signed_transaction.go:66:func VerifySignedTransaction(tx SignedTransaction) bool {
+./signed_transaction.go:71:	if len(tx.PublicKey) != ed25519.PublicKeySize {
+./signed_transaction.go:75:	if len(tx.Signature) != ed25519.SignatureSize {
+./signed_transaction.go:93:	data, err := json.Marshal(payload)
+./signed_transaction.go:105:	return ed25519.Verify(ed25519.PublicKey(tx.PublicKey), data, tx.Signature)
+./block_network.go:40:		if !validateBlock(block, lastBlock) {
+./block_network.go:53:		fmt.Println("HJC block received, validated and saved:", block.Index)
+./block_network.go:65:	if !validateBlock(block, previous) {
+./transaction_submission.go:26:	data, err := json.Marshal(committedTx)
+./transaction_submission.go:33:func submitHJCSignedTransaction(ctx context.Context, node host.Host, tx SignedTransaction) (Block, error) {
+./transaction_submission.go:37:	if !processSignedTransaction(tx) {
+./transaction_submission.go:45:	data, err := json.Marshal(committedTx)
+./main.go:4:	"crypto/sha256"
+./main.go:39:	SignedTransactions []SignedTransaction
+./main.go:44:var signedTransactionHistory []SignedTransaction
+./main.go:76:func validateBlock(block Block, previousBlock Block) bool {
+./main.go:105:		SignedTransactions: signedTransactionHistory,
+./main.go:108:	data, err := json.MarshalIndent(state, "", "  ")
+./main.go:113:	if err := os.WriteFile("transactions.json.tmp", data, 0644); err != nil {
+./main.go:117:	return os.Rename("transactions.json.tmp", "transactions.json")
+./main.go:121:	data, err := os.ReadFile("transactions.json")
+./main.go:137:	if err := json.Unmarshal(data, &state); err == nil && state.Balances != nil {
+./main.go:140:		signedTransactionHistory = state.SignedTransactions
+./main.go:147:	if err := json.Unmarshal(data, &oldHistory); err != nil {
+./main.go:209:func processSignedTransaction(tx SignedTransaction) bool {
+./main.go:210:	if !VerifySignedTransaction(tx) {
+./main.go:329:func validateBlockchain(blockchain []Block) bool {
+./main.go:340:		if !validateBlock(blockchain[i], blockchain[i-1]) {
+./block_validation_test.go:16:	if !validateBlock(valid, previous) {
+./block_validation_test.go:23:	if validateBlock(tampered, previous) {
+./block_validation_test.go:31:	if validateBlock(wrongPrevious, previous) {
+./block_validation_test.go:39:	if validateBlock(wrongIndex, previous) {
+./wallet_test.go:15:	if !VerifyWallet(wallet) {
+./wallet_test.go:23:func TestWalletSignature(t *testing.T) {
+./wallet_test.go:29:	signature, err := SignMessage(wallet, message)
+./wallet_test.go:33:	if !VerifyMessageSignature(wallet.PublicKey, message, signature) {
+./wallet_test.go:36:	if VerifyMessageSignature(wallet.PublicKey, []byte("HJC transfer: 100 HJC"), signature) {
+./wallet_test.go:87:	data, err := os.ReadFile(path)
+./wallet_test.go:92:	if err := os.WriteFile(path, data, 0600); err != nil {
+./wallet_test.go:129:func TestSignedTransaction(t *testing.T) {
+./wallet_test.go:138:	tx, err := SignTransaction(sender, SignedTransaction{
+./wallet_test.go:146:	if !VerifySignedTransaction(tx) {
+./wallet_test.go:150:	if VerifySignedTransaction(tx) {
+./transaction_submission_test.go:12:	originalFile, err := os.ReadFile("transactions.json")
+./transaction_submission_test.go:37:		if err := os.WriteFile("transactions.json", originalFile, fileInfo.Mode().Perm()); err != nil {
+./transaction_submission_test.go:93:	if !validateBlockchain(blockchain) {
+./transaction_submission_test.go:97:	t.Log("Transaction submitted, block created, saved, and validated")
+./block_network_test.go:70:				if !validateBlockchain(blockchain) {
+./block_network_test.go:74:				t.Log("HJC block successfully transmitted and validated")
+./wallet.go:5:	"crypto/aes"
+./wallet.go:6:	"crypto/cipher"
+./wallet.go:7:	"crypto/ed25519"
+./wallet.go:8:	"crypto/pbkdf2"
+./wallet.go:9:	"crypto/rand"
+./wallet.go:10:	"crypto/sha256"
+./wallet.go:30:	PublicKey  ed25519.PublicKey
+./wallet.go:31:	PrivateKey ed25519.PrivateKey
+./wallet.go:42:	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+./wallet.go:58:	if !VerifyWallet(wallet) {
+./wallet.go:90:	plain, err := json.Marshal(wallet)
+./wallet.go:102:	encoded, err := json.Marshal(envelope)
+./wallet.go:130:	if err := os.Rename(tmpName, path); err != nil {
+./wallet.go:144:	encoded, err := os.ReadFile(path)
+./wallet.go:150:	if err := json.Unmarshal(encoded, &envelope); err != nil {
+./wallet.go:184:	if err := json.Unmarshal(plain, &wallet); err != nil {
+./wallet.go:187:	if !VerifyWallet(wallet) {
+./wallet.go:199:func VerifyWallet(wallet Wallet) bool {
+./wallet.go:200:	if len(wallet.PublicKey) != ed25519.PublicKeySize {
+./wallet.go:203:	if len(wallet.PrivateKey) != ed25519.PrivateKeySize {
+./wallet.go:206:	if !bytes.Equal(wallet.PrivateKey.Public().(ed25519.PublicKey), wallet.PublicKey) {
+./wallet.go:214:// SignMessage signs data using the wallet's private key.
+./wallet.go:215:func SignMessage(wallet Wallet, message []byte) ([]byte, error) {
+./wallet.go:216:	if !VerifyWallet(wallet) {
+./wallet.go:219:	return ed25519.Sign(wallet.PrivateKey, message), nil
+./wallet.go:222:// VerifyMessageSignature checks a signature using the public key.
+./wallet.go:223:func VerifyMessageSignature(publicKey, message, signature []byte) bool {
+./wallet.go:224:	if len(publicKey) != ed25519.PublicKeySize || len(signature) != ed25519.SignatureSize {
+./wallet.go:227:	return ed25519.Verify(ed25519.PublicKey(publicKey), message, signature)
+./transaction_broadcast_test.go:17:	oldFile, err := os.ReadFile("transactions.json")
+./transaction_broadcast_test.go:41:		if err := os.WriteFile("transactions.json", oldFile, info.Mode()); err != nil {
+./transaction_broadcast_test.go:95:	if !validateBlock(block, genesis) {
+./signed_transfer_test.go:8:func setupSignedTransferTest(t *testing.T) (Wallet, Wallet) {
+./signed_transfer_test.go:18:	oldSignedTransactions := signedTransactionHistory
+./signed_transfer_test.go:31:		signedTransactionHistory = oldSignedTransactions
+./signed_transfer_test.go:50:func makeTestSignedTransfer(t *testing.T, sender, receiver Wallet) SignedTransaction {
+./signed_transfer_test.go:53:	tx, err := SignTransaction(sender, SignedTransaction{
+./signed_transfer_test.go:65:func TestProcessSignedTransfer(t *testing.T) {
+./signed_transfer_test.go:66:	sender, receiver := setupSignedTransferTest(t)
+./signed_transfer_test.go:67:	tx := makeTestSignedTransfer(t, sender, receiver)
+./signed_transfer_test.go:69:	if !processSignedTransaction(tx) {
+./signed_transfer_test.go:90:func TestRejectTamperedSignedTransfer(t *testing.T) {
+./signed_transfer_test.go:91:	sender, receiver := setupSignedTransferTest(t)
+./signed_transfer_test.go:92:	tx := makeTestSignedTransfer(t, sender, receiver)
+./signed_transfer_test.go:96:	if processSignedTransaction(tx) {
+./signed_transfer_test.go:113:func TestRejectDuplicateSignedTransfer(t *testing.T) {
+./signed_transfer_test.go:114:	sender, receiver := setupSignedTransferTest(t)
+./signed_transfer_test.go:115:	tx := makeTestSignedTransfer(t, sender, receiver)
+./signed_transfer_test.go:117:	if !processSignedTransaction(tx) {
+./signed_transfer_test.go:121:	if processSignedTransaction(tx) {
+./signed_transfer_test.go:139:	sender, receiver := setupSignedTransferTest(t)
+./signed_transfer_test.go:140:	tx := makeTestSignedTransfer(t, sender, receiver)
+./signed_transfer_test.go:142:	if VerifySignedTransaction(tx) {
