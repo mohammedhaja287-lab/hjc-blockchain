@@ -54,6 +54,7 @@ The project owner approved these recommendations as the starting architecture di
 
 - Require secure validator key custody, documented key rotation and recovery procedures, monitoring, backups, and incident response before mainnet.
 - Use a private testnet to benchmark block settings, validate upgrades, exercise slashing/recovery scenarios, and test supply invariants.
+- Use CometBFT P2P networking with configured persistent peers and seed nodes for peer discovery and connectivity.
 - Keep RPC, P2P, and validator operations hardened; do not expose validator signing keys or unrestricted administrative interfaces.
 
 ## Pending decisions
@@ -62,7 +63,7 @@ The project owner approved these recommendations as the starting architecture di
 - Detailed monetary implementation: genesis allocation amounts, reward-reserve size, vesting schedule, fee distribution, fee burning, and exact mint-path design.
 - Benchmark-derived gas and transaction-size limits, plus validation of the proposed block-size and timing targets.
 - Detailed governance authority boundaries and parameter configuration.
-- Remaining network configuration: peer discovery, RPC endpoints, address-prefix configuration details, and upgrade policy. The approved chain IDs are `hjc-1` (mainnet) and `hjc-testnet-1` (testnet).
+- Remaining network configuration: concrete seed/persistent-peer endpoints, RPC endpoint policy, address-prefix configuration details, and upgrade policy. The peer-discovery approach (CometBFT P2P with configured persistent peers and seed nodes) is approved; actual peer addresses will be supplied during deployment.
 - Exact Cosmos SDK and CometBFT versions, selected only after verifying compatibility with the chosen scaffolding/toolchain and Go version.
 
 ## Stage gate
