@@ -76,7 +76,7 @@ func TestLoadStateRejectsCorruptedBlockchain(t *testing.T) {
 	badBlock.Data = "tampered after hashing"
 
 	state := PersistentState{
-		Balances:  map[string]int{"wallet-a": 100},
+		Balances:   map[string]int{"wallet-a": 100},
 		Blockchain: []Block{genesis, badBlock},
 	}
 	data, err := json.Marshal(state)
