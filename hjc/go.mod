@@ -10,7 +10,7 @@ replace (
 	// fix libp2p/webtransport incompatibility with quic-go v0.62+ (pulled by the buf tool)
 	github.com/libp2p/go-libp2p => github.com/libp2p/go-libp2p v0.50.0
 	github.com/quic-go/webtransport-go => github.com/quic-go/webtransport-go v0.13.0
-	github.com/quic-go/quic-go => github.com/quic-go/quic-go v0.65.0
+	github.com/quic-go/quic-go => github.com/quic-go/quic-go v0.62.0
 	github.com/nunnatsa/ginkgolinter => github.com/nunnatsa/ginkgolinter v0.19.1
 )
 
@@ -32,9 +32,11 @@ require (
 	github.com/cosmos/cosmos-db v1.1.3
 	github.com/golang/protobuf v1.5.4
 	github.com/nunnatsa/ginkgolinter v0.19.1
+	go.opentelemetry.io/contrib/bridges/otelslog v0.20.0
+	go.opentelemetry.io/otel/log v0.20.0
 	github.com/gorilla/mux v1.8.1
 	github.com/grpc-ecosystem/grpc-gateway v1.16.0
-	github.com/quic-go/quic-go v0.65.0
+	github.com/quic-go/quic-go v0.62.0
 	github.com/spf13/cast v1.10.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.10
