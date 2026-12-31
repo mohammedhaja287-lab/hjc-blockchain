@@ -18,8 +18,10 @@
 9. **Base denomination:** `uhjc`.
 10. **Precision:** 6 decimal places; `1 HJC = 1,000,000 uhjc`.
 11. **Address prefix:** Keep the Cosmos SDK wallet address prefix `cosmos`.
-12. **Maximum supply target:** 21,000,000 HJC.
-13. **Supply enforcement requirement:** The maximum supply must be enforced by blockchain consensus/application rules, not merely by a constant or wallet-side check.
+12. **Mainnet chain ID:** `hjc-1`.
+13. **Testnet chain ID:** `hjc-testnet-1`.
+14. **Maximum supply target:** 21,000,000 HJC.
+15. **Supply enforcement requirement:** The maximum supply must be enforced by blockchain consensus/application rules, not merely by a constant or wallet-side check.
 
 ## Approved architecture direction — detailed values still subject to validation
 
@@ -60,7 +62,7 @@ The project owner approved these recommendations as the starting architecture di
 - Detailed monetary implementation: genesis allocation amounts, reward-reserve size, vesting schedule, fee distribution, fee burning, and exact mint-path design.
 - Benchmark-derived gas and transaction-size limits, plus validation of the proposed block-size and timing targets.
 - Detailed governance authority boundaries and parameter configuration.
-- Network identity and configuration: chain ID, address prefix configuration details, peer discovery, RPC endpoints, and upgrade policy.
+- Remaining network configuration: peer discovery, RPC endpoints, address-prefix configuration details, and upgrade policy. The approved chain IDs are `hjc-1` (mainnet) and `hjc-testnet-1` (testnet).
 - Exact Cosmos SDK and CometBFT versions, selected only after verifying compatibility with the chosen scaffolding/toolchain and Go version.
 
 ## Stage gate
