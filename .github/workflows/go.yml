@@ -45,7 +45,7 @@ jobs:
           cache: true
           cache-dependency-path: hjc/go.sum
       - name: Download module dependencies
-        run: go mod download
+        run: go mod download all
       - name: Build node
         run: go build ./cmd/hjcd
       - name: Run unit tests
