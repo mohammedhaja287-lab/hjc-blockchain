@@ -28,3 +28,27 @@ jobs:
         run: go vet ./...
       - name: Formatting
         run: test -z "$(gofmt -l .)"
+
+
+  canonical-cosmos-app:
+    name: Canonical Cosmos SDK app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hjc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          check-latest: true
+          cache: true
+          cache-dependency-path: hjc/go.sum
+      - name: Download module dependencies
+        run: go mod download
+      - name: Build node
+        run: go build ./cmd/hjcd
+      - name: Run unit tests
+        run: go test ./...
+      - name: Vet
+        run: go vet ./...
