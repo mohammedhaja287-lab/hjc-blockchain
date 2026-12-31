@@ -12,6 +12,7 @@ replace (
 	github.com/quic-go/webtransport-go => github.com/quic-go/webtransport-go v0.13.0
 	github.com/quic-go/quic-go => github.com/quic-go/quic-go v0.62.0
 	github.com/nunnatsa/ginkgolinter => github.com/nunnatsa/ginkgolinter v0.19.1
+	go.opentelemetry.io/otel/log => go.opentelemetry.io/otel/log v0.20.0
 )
 
 require (
