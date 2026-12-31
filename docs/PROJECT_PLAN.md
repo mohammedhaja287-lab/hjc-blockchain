@@ -15,7 +15,7 @@
 - Approved display precision: 6 decimal places (`1 HJC = 1,000,000 uhjc`).
 - The Cosmos SDK bond denomination is configured as `uhjc`; bank denomination metadata and consensus-critical 21,000,000 HJC supply-cap enforcement still need implementation and tests.
 
-The base denomination and display precision are approved as stated above. Initial distribution, minting policy, and remaining staking/genesis parameters still require explicit approval before genesis is finalized. A value written in this plan is not proof that the supply limit is enforced.
+The base denomination, display precision, and private-testnet chain ID are selected as stated above. Initial distribution, minting policy, and remaining staking/genesis parameters still require explicit approval before genesis is finalized. A value written in this plan is not proof that the supply limit is enforced.
 
 ## 3. Intended technology
 
@@ -28,7 +28,8 @@ The base denomination and display precision are approved as stated above. Initia
 
 1. **Research and architecture — PARTIAL**
    - Cosmos SDK and CometBFT dependencies and an application scaffold exist.
-   - The `cosmos` address prefix, `uhjc` base denomination, and 6-decimal display precision are approved; chain ID, genesis policy, validator parameters, and implementation verification remain outstanding.
+   - Selected private-testnet chain ID: `hjc-testnet-1`.
+   - The `cosmos` address prefix, `uhjc` base denomination, and 6-decimal display precision are approved; genesis policy, validator parameters, and implementation verification remain outstanding.
 
 2. **Build blockchain application — NOT VERIFIED**
    - Application and node command scaffolding exist in `hjc/`.
