@@ -11,16 +11,18 @@
 2. **Framework:** Cosmos SDK.
 3. **Consensus engine:** CometBFT.
 4. **Consensus mechanism:** Proof of Stake (PoS), approved by the project owner.
-5. **Native coin:** HJC (symbol: HJC).
-6. **Base denomination:** `uhjc`.
-7. **Precision:** 6 decimal places; `1 HJC = 1,000,000 uhjc`.
-8. **Address prefix:** Keep the Cosmos SDK wallet address prefix `cosmos`.
-9. **Maximum supply target:** 21,000,000 HJC.
-10. **Supply enforcement requirement:** The maximum supply must be enforced by blockchain consensus/application rules, not merely by a constant or wallet-side check.
+5. **Validator and delegation model:** Validators stake HJC to participate in securing the network; HJC holders may delegate HJC to validators.
+6. **Staking rewards:** Validators receive staking rewards under network-defined rules.
+7. **Slashing:** Validator misconduct may result in slashing (loss of a portion of staked tokens), under rules defined by the network.
+8. **Native coin:** HJC (symbol: HJC).
+9. **Base denomination:** `uhjc`.
+10. **Precision:** 6 decimal places; `1 HJC = 1,000,000 uhjc`.
+11. **Address prefix:** Keep the Cosmos SDK wallet address prefix `cosmos`.
+12. **Maximum supply target:** 21,000,000 HJC.
+13. **Supply enforcement requirement:** The maximum supply must be enforced by blockchain consensus/application rules, not merely by a constant or wallet-side check.
 
 ## Pending decisions
 
-- Validator staking and delegator model: proposed recommendation is validators stake HJC and delegators may delegate HJC; awaiting explicit approval.
 - Validator parameters, including minimum self-delegation, unbonding period, commission rules, and validator-set limits.
 - Block timing, transaction limits, governance parameters, and network configuration.
 - Detailed monetary issuance policy and exact implementation design for enforcing the 21,000,000 HJC cap.
