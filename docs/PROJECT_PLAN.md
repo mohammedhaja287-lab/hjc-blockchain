@@ -15,7 +15,17 @@
 - Approved display precision: 6 decimal places (`1 HJC = 1,000,000 uhjc`).
 - The Cosmos SDK bond denomination is configured as `uhjc`; bank denomination metadata and consensus-critical 21,000,000 HJC supply-cap enforcement still need implementation and tests.
 
-The base denomination, display precision, and private-testnet chain ID are selected as stated above. Initial distribution, minting policy, and remaining staking/genesis parameters still require explicit approval before genesis is finalized. A value written in this plan is not proof that the supply limit is enforced.
+The base denomination, display precision, and private-testnet chain ID are selected as stated above.
+
+### Approved Stage 1 design defaults
+
+- Private testnet: use test-only HJC balances for three validators. These balances must not be represented as a public-network allocation.
+- Public launch: no premine or public distribution is approved at this stage; the public genesis allocation remains undecided.
+- Minting: unrestricted minting is not permitted. Any issuance mechanism must enforce the 21,000,000 HJC maximum in consensus-critical application code, with tests covering all issuance paths, before it is enabled.
+- Validator setup: begin private-testnet planning with three validators. Final validator economics, staking parameters, and production validator policy remain subject to review.
+- Existing Alice/Bob and validator balances in `hjc/config.yml` are scaffold examples only; they are not an approved token allocation or proof of supply-cap compliance.
+
+These defaults do not finalize genesis. Initial public distribution, detailed mint/burn rules, and remaining staking/genesis parameters still require implementation, testing, and any further necessary approval. A value written in this plan is not proof that the supply limit is enforced.
 
 ## 3. Intended technology
 
