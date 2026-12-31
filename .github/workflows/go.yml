@@ -45,6 +45,10 @@ jobs:
           cache-dependency-path: hjc/go.sum
       - name: Tidy module dependencies
         run: go mod tidy
+      - name: Report OpenTelemetry module versions
+        run: go list -m go.opentelemetry.io/otel/log go.opentelemetry.io/otel/sdk/log go.opentelemetry.io/contrib/bridges/otelslog
+      - name: Generate protobuf Go sources
+        run: go tool github.com/bufbuild/buf/cmd/buf generate --template proto/buf.gen.gogo.yaml
       - name: Build node
         run: go build ./cmd/hjcd
       - name: Run unit tests
