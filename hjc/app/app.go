@@ -116,6 +116,11 @@ func AppConfig() depinject.Config {
 			map[string]module.AppModuleBasic{
 				genutiltypes.ModuleName: genutil.NewAppModuleBasic(genutiltypes.DefaultMessageValidator),
 			},
+			// Disable automatic x/mint issuance until a complete HJC supply policy
+			// and consensus-enforced cap have been implemented and tested.
+			mintkeeper.MintFn(func(_ sdk.Context, _ *mintkeeper.Keeper) error {
+				return nil
+			}),
 		),
 	)
 }
