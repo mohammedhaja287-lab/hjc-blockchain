@@ -56,12 +56,14 @@ These defaults do not finalize genesis. Initial public distribution, detailed mi
    - Genesis: testnet genesis may use disposable test allocations only. Public genesis parameters remain a launch gate, not a reason to invent a public token allocation during architecture.
    - Scope boundary: this stage records the agreed design baseline only. It does not claim that the app builds, the coin cap is implemented, or a testnet operates; those are verified in later stages.
 
-2. **Build blockchain application — IN PROGRESS / NOT VERIFIED**
+2. **Build blockchain application — IN PROGRESS / BLOCKED**
    - Application and node command scaffolding exist in `hjc/`.
    - The tracked tree contains the HJC module `.proto` definitions, but generated protobuf Go files were not present in the inspected source tree.
-   - The repository's existing root Go workflow tested only `hjc-chain/`; a separate CI job has now been added to build, test, and vet the canonical `hjc/` Cosmos SDK module.
-   - The new canonical-app CI job has not yet produced a successful run. Dependency resolution, protobuf generation, compilation, tests, and vet therefore remain unverified.
-   - Stage 2 cannot be marked complete until the canonical CI job passes and the same build/test process is reproducible in the development environment.
+   - The repository's root Go workflow now has a separate canonical-app job; it uses the Go version declared by `hjc/go.mod` and attempts dependency tidying, node build, unit tests, and vet.
+   - The canonical job is not passing yet. `go mod download all` succeeds, but the node build reports that `go.mod` needs updates. Running `go mod tidy` then fails while resolving tool/test dependencies: the selected golangci-lint dependency expects a `github.com/nunnatsa/ginkgolinter/types` package that is absent from the selected module version, and a libp2p QUIC test dependency requests `github.com/quic-go/quic-go/integrationtests/tools/proxy`, which is absent from the selected quic-go version.
+   - Because dependency tidying fails, the canonical node build, unit tests, and vet have not run. The separate `hjc-chain/` prototype checks pass but do not validate the canonical app.
+   - The tool dependency versions and libp2p/quic-go compatibility must be resolved without weakening or hiding dependency checks; generated protobuf code must also be produced and checked in if required by the app.
+   - Stage 2 cannot be marked complete until the canonical app builds, its tests and vet pass, and the same process is reproducible in the development environment.
 
 3. **Implement HJC native coin — NOT COMPLETE**
    - The standard Cosmos SDK bank module is configured.
