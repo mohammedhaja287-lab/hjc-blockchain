@@ -1,0 +1,7 @@
+# Editor swap and temporary files
+.*.swp
+*.swp
+*.tmp
+
+# Local runtime state
+transactions.json
