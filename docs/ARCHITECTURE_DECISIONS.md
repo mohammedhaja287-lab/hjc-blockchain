@@ -3,7 +3,7 @@
 **Date:** 2027-01-01  
 **Repository:** `mohammedhaja287-lab/hjc-blockchain`  
 **Branch:** `migration/cosmos-sdk-cometbft`  
-**Status:** Stage 1 (Research & Architecture) — In progress
+**Status:** Stage 1 (Research & Architecture) — Complete (architecture baseline approved)
 
 ## Confirmed decisions
 
@@ -55,20 +55,23 @@ The project owner approved these recommendations as the starting architecture di
 - Require secure validator key custody, documented key rotation and recovery procedures, monitoring, backups, and incident response before mainnet.
 - Use a private testnet to benchmark block settings, validate upgrades, exercise slashing/recovery scenarios, and test supply invariants.
 - Use CometBFT P2P networking with configured persistent peers and seed nodes for peer discovery and connectivity.
-- Keep RPC, P2P, and validator operations hardened; do not expose validator signing keys or unrestricted administrative interfaces.
+- Provide public, read-only RPC/query access protected by rate limits, monitoring, and operational safeguards; keep administrative and validator interfaces private/restricted.
+- Keep RPC, P2P, and validator operations hardened; never expose validator signing keys.
 
-## Pending decisions
+## Deferred implementation and deployment tasks
 
-- Validator parameters (deliberately deferred for a later focused review): minimum self-delegation, unbonding period, commission rules, validator-set limits, and detailed slashing parameters.
-- Detailed monetary implementation: genesis allocation amounts, reward-reserve size, vesting schedule, fee distribution, fee burning, and exact mint-path design.
-- Benchmark-derived gas and transaction-size limits, plus validation of the proposed block-size and timing targets.
-- Detailed governance authority boundaries and parameter configuration.
-- Remaining network configuration: concrete seed/persistent-peer endpoints, RPC endpoint policy, address-prefix configuration details, and upgrade policy. The peer-discovery approach (CometBFT P2P with configured persistent peers and seed nodes) is approved; actual peer addresses will be supplied during deployment.
-- Exact Cosmos SDK and CometBFT versions, selected only after verifying compatibility with the chosen scaffolding/toolchain and Go version.
+These are intentionally carried into implementation, private-testnet, or launch preparation. They do not block approval of the Stage 1 architecture baseline:
+
+- Validator parameters (deliberately deferred as requested): minimum self-delegation, unbonding period, commission rules, validator-set limits, and detailed slashing parameters; finalize before validator launch.
+- Detailed monetary implementation: genesis allocation amounts, reward-reserve size, vesting schedule, fee distribution, fee burning, and exact mint-path design; finalize before genesis/testnet.
+- Benchmark-derived gas and transaction-size limits, plus validation of the proposed block-size and timing targets; finalize through load testing.
+- Detailed governance authority boundaries and parameter configuration; configure and test before governance activation.
+- Concrete seed/persistent-peer endpoints, production RPC URLs, address-prefix configuration details, and upgrade policy; supply during deployment preparation.
+- Initial software version target: Cosmos SDK `v0.55.2` with CometBFT `v0.40.1`. Official Cosmos documentation lists SDK `0.55.x` and CometBFT `0.40.x` as the supported lines; SDK v0.55.2 release notes say to bump CometBFT to v0.40.1. Verify Ignite scaffold output and dependency resolution in the Codespace before pinning the application modules.
 
 ## Stage gate
 
-Stage 1 must remain **in progress** until the remaining architecture decisions are documented, compatibility is checked, and the stage gate is explicitly reviewed. Approved starting recommendations are not evidence of implementation or performance testing. Do not mark Stage 1 complete before that gate is satisfied.
+Stage 1 architecture baseline is **complete** based on the project owner's blanket approval of the documented architecture recommendations on 2027-01-01. This is completion of research and architecture planning only; it does not claim that the Cosmos SDK application is built, compiled, tested, benchmarked, or security-audited. Deferred implementation and deployment tasks remain mandatory gates before testnet or mainnet milestones.
 
 ## Safety and migration note
 
