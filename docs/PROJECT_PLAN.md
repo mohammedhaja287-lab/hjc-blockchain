@@ -1,34 +1,62 @@
-# HJC Blockchain - Development Plan
+# HJC Blockchain — Development Plan
 
-## 1. Project Identity
-Name: HJC Network
-Native Coin: HJC
-Symbol: HJC
+## 1. Project identity
 
-## 2. Monetary Policy
-Maximum Supply: 21,000,000 HJC
-Supply Limit: Enforced by blockchain code
-Public Sale: Not planned yet
+- Network name: HJC Network
+- Native coin: HJC
+- Symbol: HJC
 
-## 3. Technology
-Blockchain Framework: Cosmos SDK
-Consensus Engine: CometBFT
-Programming Language: Go
+## 2. Monetary policy target
 
-## 4. Development Stages
-Stage 1: Research and architecture
-Stage 2: Build blockchain application
-Stage 3: Implement HJC native coin
-Stage 4: Private testnet
-Stage 5: Security audits
-Stage 6: Public launch review
+- Maximum supply target: 21,000,000 HJC.
+- The limit must be enforced by consensus-critical application code.
+- Public sale: not planned.
 
-## 5. Security
-- Secure validator system
-- Transparent transactions
-- Fixed maximum supply
-- Independent security review
+The base denomination, decimal precision, initial distribution, minting policy, and staking denomination must be explicitly approved and implemented before genesis is finalized. A value written in this plan is not proof that the limit is enforced.
 
-## 6. Project Goal
-Build an independent blockchain with HJC
-as its native cryptocurrency.
+## 3. Intended technology
+
+- Canonical application: Cosmos SDK in `hjc/`.
+- Consensus engine: CometBFT.
+- Language: Go.
+- `hjc-chain/` is a separate prototype and is not the canonical network implementation.
+
+## 4. Development stages and current evidence
+
+1. **Research and architecture — PARTIAL**
+   - Cosmos SDK and CometBFT dependencies and an application scaffold exist.
+   - Chain ID, address prefix, denomination, decimal precision, genesis policy, and validator parameters still require final decisions and verification.
+
+2. **Build blockchain application — NOT VERIFIED**
+   - Application and node command scaffolding exist in `hjc/`.
+   - Generated protobuf Go sources appear to be absent from the tracked source tree.
+   - A clean build and test run of the Cosmos SDK module is required before this stage can pass.
+
+3. **Implement HJC native coin — NOT COMPLETE**
+   - The standard Cosmos SDK bank module is configured.
+   - The custom `x/hjc` module currently contains parameter scaffolding, not a complete native-coin implementation.
+   - The target maximum supply of 21,000,000 HJC is not yet enforced by the inspected application code.
+   - Denomination, precision, genesis allocation, and a supply-cap enforcement design must be finalized before implementation.
+
+4. **Private testnet — NOT VERIFIED**
+   - Testnet command scaffolding exists.
+   - No evidence currently establishes that a private multi-validator network has been started and successfully operated.
+
+5. **Security audits — IN PROGRESS**
+   - The separate `hjc-chain/` prototype has prior test and audit work.
+   - That work does not certify the Cosmos SDK application or the complete HJC network.
+
+6. **Public launch review — NOT STARTED**
+   - Requires successful application builds, enforced monetary policy, repeatable private-testnet operation, operational procedures, and independent security review.
+
+## 5. Security and release gates
+
+- Do not claim a stage is complete without reproducible evidence.
+- Do not launch or distribute a public network until the private testnet and independent security review pass.
+- Protect validator keys and operator credentials.
+- Validate genesis supply and all mint/burn paths.
+- Keep application state changes deterministic and covered by tests.
+
+## 6. Project goal
+
+Build an independent blockchain with HJC as its native cryptocurrency. Production readiness must be demonstrated by code, tests, testnet evidence, and independent review—not by project descriptions alone.
