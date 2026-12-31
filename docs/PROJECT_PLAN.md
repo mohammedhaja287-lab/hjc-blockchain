@@ -43,10 +43,18 @@ These defaults do not finalize genesis. Initial public distribution, detailed mi
 
 ## 4. Development stages and current evidence
 
-1. **Research and architecture — PARTIAL**
-   - Cosmos SDK and CometBFT dependencies and an application scaffold exist.
-   - Selected private-testnet chain ID: `hjc-testnet-1`.
-   - The `cosmos` address prefix, `uhjc` base denomination, and 6-decimal display precision are approved; genesis policy, validator parameters, and implementation verification remain outstanding.
+1. **Research and architecture — COMPLETE (DESIGN BASELINE)**
+   - Canonical implementation: Cosmos SDK application in `hjc/`, using CometBFT consensus; `hjc-chain/` remains a separate prototype and is not canonical.
+   - Private-testnet chain ID: `hjc-testnet-1`.
+   - Account address prefix: `cosmos`; coin type: 118.
+   - Native coin: HJC; base denomination: `uhjc`; display precision: 6 decimals (`1 HJC = 1,000,000 uhjc`).
+   - Monetary target: maximum supply 21,000,000 HJC. Automatic `x/mint` issuance remains disabled as a temporary precaution; the consensus-enforced cap is a Stage 3 implementation and test requirement.
+   - Private testnet: begin with three validators and clearly labelled test-only balances. These balances are not a public allocation.
+   - Public launch: no premine or public distribution is approved. Public genesis allocation is intentionally deferred; no public launch or distribution may occur until separately reviewed and approved.
+   - Issuance: unrestricted minting is prohibited by policy. Any future issuance path must enforce the supply cap in consensus-critical code and have tests covering all paths.
+   - Staking/validators: three-validator private-testnet topology is the planning baseline. Validator economics, staking parameters, production validator count, governance, and operational policies must be validated before public launch; they are not guessed here.
+   - Genesis: testnet genesis may use disposable test allocations only. Public genesis parameters remain a launch gate, not a reason to invent a public token allocation during architecture.
+   - Scope boundary: this stage records the agreed design baseline only. It does not claim that the app builds, the coin cap is implemented, or a testnet operates; those are verified in later stages.
 
 2. **Build blockchain application — NOT VERIFIED**
    - Application and node command scaffolding exist in `hjc/`.
