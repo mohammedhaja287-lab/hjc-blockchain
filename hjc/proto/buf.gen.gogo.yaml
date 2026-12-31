@@ -5,7 +5,7 @@
 #
 version: v2
 plugins:
-  - local: ["go", "tool", "github.com/cosmos/gogoproto/protoc-gen-gocosmos"]
+  - local: protoc-gen-gocosmos
     out: .
     opt:
       - plugins=grpc
@@ -15,9 +15,7 @@ plugins:
       - Mcosmos/app/v1alpha1/module.proto=cosmossdk.io/api/cosmos/app/v1alpha1
   - local:
       [
-        "go",
-        "tool",
-        "github.com/grpc-ecosystem/grpc-gateway/protoc-gen-grpc-gateway",
+        "protoc-gen-grpc-gateway",
       ]
     out: .
     opt:
