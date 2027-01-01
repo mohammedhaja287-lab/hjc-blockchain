@@ -82,19 +82,15 @@ func NewRootCmd() *cobra.Command {
 		},
 	}
 
-	queryCmd := &cobra.Command{
-		Use:   "query",
-		Short: "Query the HJC application state",
-	}
-	tempApp.BasicModuleManager.AddQueryCommands(queryCmd)
-
 	rootCmd.AddCommand(
 		genutilcli.InitCmd(tempApp.BasicModuleManager, DefaultNodeHome),
 		genutilcli.Commands(encoding.TxConfig, tempApp.BasicModuleManager, DefaultNodeHome),
-		queryCmd,
 		keys.Commands(),
 		server.StatusCommand(),
 	)
+	if err := tempApp.AutoCliOpts(clientCtx).EnhanceRootCommand(rootCmd); err != nil {
+		panic(fmt.Errorf("register HJC AutoCLI commands: %w", err))
+	}
 	server.AddCommandsWithStartCmdOptions(
 		rootCmd,
 		DefaultNodeHome,
