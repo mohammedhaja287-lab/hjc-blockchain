@@ -9,6 +9,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/x/auth/ante"
 	"github.com/cosmos/cosmos-sdk/x/auth/posthandler"
 	"github.com/cosmos/cosmos-sdk/x/genutil"
+	genutiltypes "github.com/cosmos/cosmos-sdk/x/genutil/types"
 )
 
 // InitializeHJCModuleManager installs module services and all BaseApp lifecycle
@@ -34,7 +35,7 @@ func (app *HJCApp) InitializeHJCModuleManager(modules ...module.AppModule) error
 	}
 
 	basicManager := module.NewBasicManagerFromManager(manager, map[string]module.AppModuleBasic{
-		genutil.AppModuleBasic{}.Name(): genutil.AppModuleBasic{},
+		genutil.AppModuleBasic{}.Name(): genutil.NewAppModuleBasic(genutiltypes.DefaultMessageValidator),
 	})
 	basicManager.RegisterLegacyAminoCodec(app.Encoding.LegacyAmino)
 	basicManager.RegisterInterfaces(app.Encoding.InterfaceRegistry)
