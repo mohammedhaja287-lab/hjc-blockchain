@@ -48,21 +48,21 @@ Runtime keeper-level tests use actual SDK keepers with the HJC restricted bank k
 
 ## 4. Audit limitations and extension-point risks
 
-- The default `NewHJCApp` path constructs the fixed standard module set above. However, `InitializeHJCModuleManager` accepts caller-supplied modules, and `NewHJCModuleManager` requires the standard modules but does not reject additional modules. Any future custom module must be separately reviewed to confirm it uses the HJC restricted bank keeper and cannot mutate bank supply or state through another route.
-- Upgrade handlers and migrations are trusted code. Every future upgrade must be reviewed for direct store writes, supply changes, altered module permissions, replacement keepers, or new issuance paths.
+- The default `NewHJCApp` path constructs the fixed standard module set above. The module-manager constructor now enforces an exact allowlist of those 14 module names and rejects unreviewed additions; tests cover the exact approved set, custom-module rejection, and duplicate rejection. Adding a custom module now requires an explicit allowlist/code review change and tests demonstrating safe keeper wiring and supply behavior.
+- Upgrade handlers and migrations remain trusted code and are not constrained by the module-name allowlist. Every future upgrade must be reviewed for direct store writes, supply changes, altered module permissions, replacement keepers, or new issuance paths.
 - The cap restriction protects the bank keeper's guarded mint path. It is not a proof against arbitrary direct KV-store manipulation by application code, unsafe custom modules, malicious upgrade handlers, or an incorrectly assembled alternate application.
 - SDK module source and interfaces reviewed here correspond to Cosmos SDK v0.55.2. Repeat this audit on every SDK/dependency upgrade and review the exact source version being built.
 - The current evidence does not constitute an independent security audit, formal verification, production deployment test, or full adversarial validator-network test.
 
 ## 5. Remaining decisions and production work
 
-1. Complete review of every enabled module, custom message/service, and upgrade/migration handler before production. Add targeted tests for any additional supply-affecting paths found.
+1. Complete review of every enabled standard module, custom message/service, and upgrade/migration handler before production. The manager now rejects unreviewed extra modules, but every future allowlist change must include targeted supply-path review and tests.
 2. Review the slashing/burn path with a dedicated runtime supply-decrease test if Stage 3 acceptance requires runtime coverage of all supply-mutating paths.
 3. No initial allocation amounts or recipient categories have been approved. Do not invent recipients or balances.
 4. No long-term inflation, block reward, or issuance schedule has been approved. Do not infer one from the test MintFn or local CI issuance.
 5. CI's local minimum gas price of `0uhjc` and the tested 1 `uhjc` fee are development evidence, not an approved production fee/gas policy.
 6. Production chain ID remains undecided; `hjc-local-1` is development-only.
-7. Stage 3 acceptance remains open until the remaining review is completed and its evidence is recorded. PR #1 must not be merged unless the user explicitly authorizes the merge.
+7. Re-run the complete CI workflow on the module-allowlist hardening commits and confirm both push and PR checks pass. Stage 3 acceptance remains open until the remaining review is completed and its evidence is recorded. PR #1 must not be merged unless the user explicitly authorizes the merge.
 
 ## 6. CI evidence
 
