@@ -90,7 +90,6 @@ func DefaultHJCModuleManagerOrder() HJCModuleManagerOrder {
 	}
 }
 
-
 var requiredHJCModules = []string{
 	authtypes.ModuleName,
 	banktypes.ModuleName,
