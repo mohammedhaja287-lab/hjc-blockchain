@@ -108,7 +108,8 @@ func TestHJCInitChainerInitializesModulesAfterValidGenesis(t *testing.T) {
 	if len(initializedBankGenesis.DenomMetadata) != 1 {
 		t.Fatalf("got %d bank denomination metadata entries, want exactly one HJC entry", len(initializedBankGenesis.DenomMetadata))
 	}
-	if initializedBankGenesis.DenomMetadata[0].Base != BaseDenom ||
+	if len(initializedBankGenesis.DenomMetadata[0].DenomUnits) != 2 ||
+		initializedBankGenesis.DenomMetadata[0].Base != BaseDenom ||
 		initializedBankGenesis.DenomMetadata[0].Display != DisplayDenom ||
 		initializedBankGenesis.DenomMetadata[0].DenomUnits[1].Exponent != DisplayDenomExponent {
 		t.Fatalf("unexpected HJC denomination metadata in InitGenesis: %+v", initializedBankGenesis.DenomMetadata[0])
