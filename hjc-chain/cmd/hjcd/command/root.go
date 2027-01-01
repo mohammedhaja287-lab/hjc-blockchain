@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"cosmossdk.io/client/v2/helpers"
 	"cosmossdk.io/log/v2"
@@ -97,28 +96,26 @@ func NewRootCmd() *cobra.Command {
 		server.StartCmdOptions{
 			DBOpener: func(rootDir string, backendType dbm.BackendType) (dbm.DB, error) {
 				dataDir := filepath.Join(rootDir, "data")
-				db, err := dbm.NewDB("application", backendType, dataDir)
-				if err != nil {
-					return nil, err
-				}
-				fmt.Fprintf(os.Stderr, "HJC_DB_OPEN root=%q data=%q backend=%q\\n", rootDir, dataDir, backendType)
-				iterator, err := db.Iterator(nil, nil)
-				if err != nil {
-					_ = db.Close()
-					return nil, fmt.Errorf("inspect HJC application database keys: %w", err)
-				}
-				for ; iterator.Valid(); iterator.Next() {
-					fmt.Fprintf(os.Stderr, "HJC_DB_KEY key=%q value=%X\\n", iterator.Key(), iterator.Value())
-				}
-				if err := iterator.Close(); err != nil {
-					_ = db.Close()
-					return nil, fmt.Errorf("close HJC application database key iterator: %w", err)
-				}
-				return db, nil
+				return dbm.NewDB("application", backendType, dataDir)
 			},
 		},
 	)
 	return rootCmd
+}
+
+// databaseHasEntries distinguishes a genuinely fresh database from an
+// existing database whose application store cannot be loaded. Never initialize
+// over a non-empty database: doing so could overwrite recoverable chain state.
+func databaseHasEntries(db dbm.DB) (bool, error) {
+	iterator, err := db.Iterator(nil, nil)
+	if err != nil {
+		return false, fmt.Errorf("inspect HJC application database: %w", err)
+	}
+	hasEntries := iterator.Valid()
+	if err := iterator.Close(); err != nil {
+		return false, fmt.Errorf("close HJC application database iterator: %w", err)
+	}
+	return hasEntries, nil
 }
 
 func newApp(logger log.Logger, db dbm.DB, appOpts servertypes.AppOptions) servertypes.Application {
@@ -135,32 +132,23 @@ func newApp(logger log.Logger, db dbm.DB, appOpts servertypes.AppOptions) server
 	if err != nil {
 		panic(err)
 	}
-	// Existing nodes must load their committed state. A brand-new node has
-	// no store version yet, so initialize the mounted stores without loading.
-	if err := hjc.LoadLatestVersion(); err != nil {
-		logger.Info("HJC application store load failed", "error", err, "home", home)
-		if !strings.Contains(err.Error(), "version does not exist") {
-			panic(fmt.Errorf("load HJC application state: %w", err))
-		}
-		iterator, iterErr := db.Iterator(nil, nil)
-		if iterErr != nil {
-			panic(fmt.Errorf("inspect HJC application database after load failure: %w", iterErr))
-		}
-		databaseHasData := iterator.Valid()
-		closeErr := iterator.Close()
-		if closeErr != nil {
-			panic(fmt.Errorf("close HJC application database iterator: %w", closeErr))
-		}
-		if databaseHasData {
-			panic(fmt.Errorf("refusing to initialize over non-empty HJC application database: %w", err))
-		}
-		if initErr := hjc.Init(); initErr != nil {
-			panic(fmt.Errorf("initialize fresh HJC application state: %w", initErr))
+
+	hasEntries, err := databaseHasEntries(db)
+	if err != nil {
+		panic(err)
+	}
+	if !hasEntries {
+		if err := hjc.Init(); err != nil {
+			panic(fmt.Errorf("initialize fresh HJC application state: %w", err))
 		}
 		logger.Info("Initialized fresh HJC application store", "height", hjc.LastBlockHeight(), "app_hash", fmt.Sprintf("%X", hjc.LastCommitID().Hash))
-	} else {
-		logger.Info("Loaded existing HJC application store", "height", hjc.LastBlockHeight(), "app_hash", fmt.Sprintf("%X", hjc.LastCommitID().Hash))
+		return hjc
 	}
+
+	if err := hjc.LoadLatestVersion(); err != nil {
+		panic(fmt.Errorf("load existing HJC application state; refusing fresh initialization because the database is non-empty: %w", err))
+	}
+	logger.Info("Loaded existing HJC application store", "height", hjc.LastBlockHeight(), "app_hash", fmt.Sprintf("%X", hjc.LastCommitID().Hash))
 	return hjc
 }
 
