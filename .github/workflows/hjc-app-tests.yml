@@ -61,13 +61,16 @@ jobs:
           jq -e '.chain_id == "hjc-local-1" and (.app_state.bank != null)' "$node_home/config/genesis.json" >/dev/null
           test "$gentx_count" -gt 0
 
+          start_number=0
           start_daemon() {
-            echo "Starting HJC daemon..."
-            "$hjcd" start --home "$node_home" --minimum-gas-prices 0uhjc >"$node_home/start.log" 2>&1 &
+            start_number=$((start_number + 1))
+            local log_file="$node_home/start-$start_number.log"
+            echo "Starting HJC daemon (run $start_number)..."
+            "$hjcd" start --home "$node_home" --minimum-gas-prices 0uhjc >"$log_file" 2>&1 &
             daemon_pid=$!
             sleep 2
             if ! kill -0 "$daemon_pid" 2>/dev/null; then
-              cat "$node_home/start.log"
+              cat "$log_file"
               echo "HJC daemon exited during startup"
               return 1
             fi
@@ -84,7 +87,7 @@ jobs:
                 fi
               fi
               if ! kill -0 "$daemon_pid" 2>/dev/null; then
-                cat "$node_home/start.log"
+                cat "$node_home/start-$start_number.log"
                 return 1
               fi
               sleep 1
@@ -100,6 +103,10 @@ jobs:
           kill -TERM "$daemon_pid"
           wait "$daemon_pid"
           daemon_pid=""
+          echo "Application database files after first shutdown:"
+          find "$node_home/data" -maxdepth 2 -type f -printf '%p %s bytes\\n' | sort
+          echo "First daemon startup/commit log markers:"
+          grep -E "HJC application store|Commit|commit|Closing application.db" "$node_home/start-1.log" | tail -n 60 || true
 
           start_daemon
           recovered_height="$(wait_for_height "$((first_height + 1))")"
