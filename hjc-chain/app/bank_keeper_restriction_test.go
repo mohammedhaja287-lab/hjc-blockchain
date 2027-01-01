@@ -64,7 +64,7 @@ func TestRestrictedBankKeeperEnforcesHJCSupplyCap(t *testing.T) {
 	if err == nil {
 		t.Fatal("mint above the HJC maximum should be rejected by the bank keeper")
 	}
-	if got := bankKeeper.GetSupply(ctx, BaseDenom).Amount; !got.Equal(sdk.NewInt64(MaxSupplyBaseUnits)) {
+	if got := bankKeeper.GetSupply(ctx, BaseDenom).Amount; !got.Equal(sdkmath.NewInt(MaxSupplyBaseUnits)) {
 		t.Fatalf("supply changed after rejected mint: got %s, want %d", got, MaxSupplyBaseUnits)
 	}
 }
