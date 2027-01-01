@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/cosmos/cosmos-sdk/codec"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
@@ -12,7 +13,7 @@ import (
 
 // ValidateAppGenesisState validates HJC's native denomination and bank supply
 // before any SDK module is allowed to initialize.
-func ValidateAppGenesisState(appState map[string]json.RawMessage) error {
+func ValidateAppGenesisState(appState map[string]json.RawMessage, appCodec codec.JSONCodec) error {
 	rawBankGenesis, ok := appState[banktypes.ModuleName]
 	if !ok {
 		return fmt.Errorf("missing %s module genesis state", banktypes.ModuleName)
@@ -30,7 +31,7 @@ func ValidateAppGenesisState(appState map[string]json.RawMessage) error {
 		return fmt.Errorf("missing %s module genesis state", stakingtypes.ModuleName)
 	}
 	var stakingGenesis stakingtypes.GenesisState
-	if err := json.Unmarshal(rawStakingGenesis, &stakingGenesis); err != nil {
+	if err := appCodec.UnmarshalJSON(rawStakingGenesis, &stakingGenesis); err != nil {
 		return fmt.Errorf("decode %s module genesis: %w", stakingtypes.ModuleName, err)
 	}
 	if stakingGenesis.Params.BondDenom != BaseDenom {
