@@ -9,7 +9,6 @@ import (
 	"github.com/cosmos/cosmos-sdk/baseapp/blockexec"
 	"github.com/cosmos/cosmos-sdk/server/types"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
-	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/version"
 )
 
@@ -61,6 +60,5 @@ func NewHJCBaseApp(
 		return nil, fmt.Errorf("register HJC streaming services: %w", err)
 	}
 
-	_ = sdk.DefaultBondDenom // HJC uses BaseDenom explicitly above.
 	return baseApp, nil
 }
