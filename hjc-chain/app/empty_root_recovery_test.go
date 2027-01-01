@@ -6,36 +6,54 @@ import (
 	dbm "github.com/cosmos/cosmos-db"
 )
 
-// TestGoLevelDBPreservesEmptyValuePresence reproduces the exact storage
-// primitive used by IAVL's empty-root version marker.
-func TestGoLevelDBPreservesEmptyValuePresence(t *testing.T) {
-	db, err := dbm.NewDB("empty-root-recovery", dbm.GoLevelDBBackend, t.TempDir())
+// TestGoLevelDBPreservesEmptyIAVLRootAfterReopen verifies that a zero-length
+// IAVL root marker remains present and readable through the same prefixed DB
+// shape used by Cosmos SDK stores after the database is reopened.
+func TestGoLevelDBPreservesEmptyIAVLRootAfterReopen(t *testing.T) {
+	dir := t.TempDir()
+	const storePrefix = "s/k:feegrant/"
+	rootKey := []byte("s\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00\x01")
+
+	db, err := dbm.NewDB("empty-root-recovery", dbm.GoLevelDBBackend, dir)
 	if err != nil {
 		t.Fatalf("open GoLevelDB: %v", err)
 	}
-	defer db.Close()
-
-	key := []byte("iavl-empty-root-version-2")
-	if err := db.Set(key, []byte{}); err != nil {
-		t.Fatalf("persist empty root marker: %v", err)
+	fullKey := append([]byte(storePrefix), rootKey...)
+	if err := db.Set(fullKey, []byte{}); err != nil {
+		t.Fatalf("persist empty IAVL root: %v", err)
 	}
 	if err := db.Sync(); err != nil {
-		t.Fatalf("sync empty root marker: %v", err)
+		t.Fatalf("sync empty IAVL root: %v", err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatalf("close GoLevelDB: %v", err)
 	}
 
-	has, err := db.Has(key)
+	db, err = dbm.NewDB("empty-root-recovery", dbm.GoLevelDBBackend, dir)
 	if err != nil {
-		t.Fatalf("check empty root marker: %v", err)
+		t.Fatalf("reopen GoLevelDB: %v", err)
 	}
-	value, err := db.Get(key)
+	defer db.Close()
+
+	compatDB := withIAVLCompatibleDB(db)
+	storeDB := dbm.NewPrefixDB(compatDB, []byte(storePrefix))
+
+	has, err := storeDB.Has(rootKey)
 	if err != nil {
-		t.Fatalf("read empty root marker: %v", err)
+		t.Fatalf("check reopened empty IAVL root: %v", err)
 	}
-	t.Logf("empty-root marker: Has=%t, Get-is-nil=%t, Get-length=%d", has, value == nil, len(value))
 	if !has {
-		t.Fatal("GoLevelDB reports a persisted zero-length value as absent")
+		t.Fatal("reopened GoLevelDB reports the persisted empty IAVL root as absent")
+	}
+
+	value, err := storeDB.Get(rootKey)
+	if err != nil {
+		t.Fatalf("read reopened empty IAVL root: %v", err)
 	}
 	if value == nil {
-		t.Fatal("GoLevelDB returned nil for a persisted zero-length value")
+		t.Fatal("reopened GoLevelDB returned nil for a present empty IAVL root")
+	}
+	if len(value) != 0 {
+		t.Fatalf("empty IAVL root has unexpected value length %d", len(value))
 	}
 }
