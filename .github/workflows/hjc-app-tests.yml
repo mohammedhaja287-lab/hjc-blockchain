@@ -35,8 +35,7 @@ jobs:
       - name: Resolve Go dependencies
         run: go mod tidy
       - name: Verify empty IAVL root persistence across database reopen
-        run: go test -count=1 -v ./app -run '^TestGoLevelDBPreservesEmptyIAVLRootAfterReopen        run: |
-          set -euo pipefail
+        run: go test -count=1 -v ./app -run '^TestGoLevelDBPreservesEmptyIAVLRootAfterReopen          set -euo pipefail
           node_home="$(mktemp -d)"
           daemon_pid=""
           cleanup() {
