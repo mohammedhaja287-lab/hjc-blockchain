@@ -57,3 +57,13 @@ func TestDefaultHJCModuleManagerOrderReturnsIndependentSlices(t *testing.T) {
 		t.Fatal("module order slices must not be shared between calls")
 	}
 }
+
+func TestNewHJCModuleManagerRejectsEmptyModuleSet(t *testing.T) {
+	manager, err := NewHJCModuleManager()
+	if err == nil {
+		t.Fatal("expected an error when no SDK modules are supplied")
+	}
+	if manager != nil {
+		t.Fatal("manager must be nil when construction fails")
+	}
+}
