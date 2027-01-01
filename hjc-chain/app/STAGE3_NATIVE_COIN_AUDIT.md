@@ -2,8 +2,8 @@
 
 Status: **IN PROGRESS — denomination, staking, transfer, constructor-wired supply-cap enforcement, and SDK mint BeginBlocker cap integration verified; broader reward-path coverage and full acceptance remain open**
 Branch: `stage-3-hjc-native-coin`
-Latest verified CI commit: `29e07d3f486e311ca87324aab855b4a4304c7c77` (run #249)
-CI: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53209375771
+Latest verified CI commit: `792b1805e9177716b2c442f7d165f343725f3bb9` (run #253)
+CI: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53210199696
 Roadmap objective: implement HJC as the chain's native coin.
 
 ## 1. Fixed, approved parameters
@@ -35,6 +35,7 @@ Roadmap objective: implement HJC as the chain's native coin.
 - The Cosmos SDK v0.55.2 staking `BankKeeper` interface exposes delegation, undelegation, module transfers, supply queries, and burns; it does not expose `MintCoins`. Delegation and unbonding therefore move existing uhjc between accounts/module accounts, while slashing burns can reduce supply.
 - HJC's `InitializeHJCModuleKeepers` passes the same restricted `app.BankKeeper` to staking, mint, and distribution keepers. `InitializeHJCModules` constructs the distribution and staking modules from those keepers. This source audit supports the conclusion that standard distribution withdrawals and staking transfers do not have a separate mint capability.
 - This is source/interface and constructor-wiring evidence, not an executed end-to-end reward-withdrawal test. Dedicated runtime tests for delegator reward withdrawal, validator commission withdrawal, and unbonding supply invariance remain required before marking those paths fully tested.
+- **CI #253** (commit `792b1805e9177716b2c442f7d165f343725f3bb9`) passed all 9 workflow steps: formatting, dependency resolution/IAVL recovery, validator genesis/daemon/restart smoke test, all HJC package tests, `go vet`, and `go build`. This validates the audit-document commit and existing tests; it does not substitute for the three pending runtime tests.
 
 ## 4. Remaining verification and decisions
 
@@ -43,7 +44,7 @@ Roadmap objective: implement HJC as the chain's native coin.
 3. **Genesis allocation and distribution:** no deterministic initial HJC allocation has been approved. Do not invent recipients or amounts.
 4. **Full acceptance:** complete remaining native-coin integration coverage, rerun the complete suite, and document the exact successful commit/run.
 
-## 4. Decisions intentionally not invented
+## 5. Decisions intentionally not invented
 
 The current project plan fixes the 21-million maximum but does not define:
 - initial allocation amounts or recipient categories;
@@ -54,6 +55,6 @@ The current project plan fixes the 21-million maximum but does not define:
 
 Keep development defaults clearly marked as development-only and preserve the fixed maximum supply.
 
-## 5. Acceptance rule
+## 6. Acceptance rule
 
 Mark Stage 3 complete only when the native `uhjc` denomination is wired into actual genesis/runtime state, staking and fees are proven to use `uhjc`, all configured issuance/reward paths are covered by cap enforcement tests, the remaining policy decisions are explicitly approved or deliberately deferred from the stage scope, and the complete native-coin integration suite passes. Do not merge PR #1 until acceptance checks are complete and the user explicitly authorizes the merge.
