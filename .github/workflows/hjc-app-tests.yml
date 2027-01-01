@@ -171,7 +171,7 @@ jobs:
           supply_of() {
             local height="$1"
             "$hjcd" query bank total-supply-of uhjc --height "$height" --home "$node_home" --node tcp://127.0.0.1:26657 --output json |
-              jq -er '[.supply[]? | select(.denom == "uhjc") | .amount | tonumber] | add // 0'
+              jq -er 'select(.amount.denom == "uhjc") | .amount.amount | tonumber'
           }
 
           start_daemon
@@ -186,6 +186,9 @@ jobs:
           before_sender="$(balance_of "$first_height" "$validator_address")"
           before_recipient="$(balance_of "$first_height" "$recipient_address")"
           before_supply="$(supply_of "$first_height")"
+          test "$before_supply" -gt 0
+          test "$before_sender" -gt 1235
+          test "$before_recipient" -gt 0
           before_app_hash="$(app_hash_at_height "$first_height")"
           echo "CHECK: submitting a real HJC bank transfer"
           tx_output="$("$hjcd" tx bank send "$validator_address" "$recipient_address" 1234uhjc --from validator --keyring-backend test --chain-id hjc-local-1 --node tcp://127.0.0.1:26657 --home "$node_home" --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
