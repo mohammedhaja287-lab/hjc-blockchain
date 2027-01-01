@@ -37,7 +37,7 @@ func TestHJCInitChainerRejectsOverSupplyBeforeModuleInitialization(t *testing.T)
 	bankGenesis := banktypes.DefaultGenesisState()
 	bankGenesis.Balances = []banktypes.Balance{{
 		Address: sdk.AccAddress(make([]byte, 20)).String(),
-		Coins: sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, MaxSupplyBaseUnits+1)),
+		Coins:   sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, MaxSupplyBaseUnits+1)),
 	}}
 	bankGenesis.Supply = sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, MaxSupplyBaseUnits+1))
 	rawBankGenesis, err := json.Marshal(bankGenesis)
