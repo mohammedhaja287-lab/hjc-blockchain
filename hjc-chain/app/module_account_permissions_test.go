@@ -13,7 +13,7 @@ import (
 func TestHJCModuleAccountPermissions(t *testing.T) {
 	permissions := HJCModuleAccountPermissions()
 
-	if got := len(permissions); got != 6 {
+	if got := len(permissions); got != 7 {
 		t.Fatalf("expected 6 module-account entries, got %d", got)
 	}
 
@@ -30,6 +30,10 @@ func TestHJCModuleAccountPermissions(t *testing.T) {
 
 	if got := permissions[govtypes.ModuleName]; len(got) != 1 || got[0] != authtypes.Burner {
 		t.Errorf("governance module has unexpected permissions: %v", got)
+	}
+
+	if got := permissions[stakingtypes.KeyRotationFeePoolName]; len(got) != 1 || got[0] != authtypes.Burner {
+		t.Errorf("staking key-rotation fee pool has unexpected permissions: %v", got)
 	}
 
 	for _, name := range []string{authtypes.FeeCollectorName, distrtypes.ModuleName} {
