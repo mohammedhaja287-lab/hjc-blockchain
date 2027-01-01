@@ -34,14 +34,66 @@ jobs:
           test -z "$files"
       - name: Resolve Go dependencies
         run: go mod tidy
-      - name: Smoke-test hjcd init and generated genesis
+      - name: Smoke-test validator genesis, daemon startup, and restart recovery
         run: |
           set -euo pipefail
           node_home="$(mktemp -d)"
-          trap 'rm -rf "$node_home"' EXIT
-          go run ./cmd/hjcd init hjc-ci-smoke --chain-id hjc-local-1 --home "$node_home"
+          daemon_pid=""
+          cleanup() {
+            if [[ -n "$daemon_pid" ]] && kill -0 "$daemon_pid" 2>/dev/null; then
+              kill -TERM "$daemon_pid" 2>/dev/null || true
+              wait "$daemon_pid" 2>/dev/null || true
+            fi
+            rm -rf "$node_home"
+          }
+          trap cleanup EXIT
+
+          go build -o "$RUNNER_TEMP/hjcd" ./cmd/hjcd
+          hjcd="$RUNNER_TEMP/hjcd"
+          "$hjcd" init hjc-ci-smoke --chain-id hjc-local-1 --default-denom uhjc --home "$node_home"
+          "$hjcd" keys add validator --keyring-backend test --home "$node_home"
+          "$hjcd" genesis add-genesis-account validator 1000000000uhjc --keyring-backend test --home "$node_home"
+          "$hjcd" genesis gentx validator 1000000uhjc --chain-id hjc-local-1 --keyring-backend test --home "$node_home"
+          "$hjcd" genesis collect-gentxs --home "$node_home"
           test -s "$node_home/config/genesis.json"
-          jq -e '.chain_id == "hjc-local-1" and (.app_state.bank != null)' "$node_home/config/genesis.json" >/dev/null
+          jq -e '.chain_id == "hjc-local-1" and (.app_state.bank != null) and (.app_state.staking.validators | length > 0)' "$node_home/config/genesis.json" >/dev/null
+
+          start_daemon() {
+            "$hjcd" start --home "$node_home" --minimum-gas-prices 0uhjc >"$node_home/start.log" 2>&1 &
+            daemon_pid=$!
+          }
+          wait_for_height() {
+            local minimum_height="$1"
+            for attempt in $(seq 1 60); do
+              if curl --fail --silent http://127.0.0.1:26657/status >"$node_home/status.json"; then
+                local height
+                height="$(jq -r '.result.sync_info.latest_block_height // "0"' "$node_home/status.json")"
+                if [[ "$height" =~ ^[0-9]+$ ]] && (( height >= minimum_height )); then
+                  printf '%s\n' "$height"
+                  return 0
+                fi
+              fi
+              if ! kill -0 "$daemon_pid" 2>/dev/null; then
+                cat "$node_home/start.log"
+                return 1
+              fi
+              sleep 1
+            done
+            cat "$node_home/start.log"
+            echo "HJC daemon did not reach block height $minimum_height"
+            return 1
+          }
+
+          start_daemon
+          first_height="$(wait_for_height 2)"
+          jq -e '.result.node_info.network == "hjc-local-1"' "$node_home/status.json" >/dev/null
+          kill -TERM "$daemon_pid"
+          wait "$daemon_pid"
+          daemon_pid=""
+
+          start_daemon
+          recovered_height="$(wait_for_height "$((first_height + 1))")"
+          echo "HJC daemon restarted successfully: height $first_height -> $recovered_height"
       - name: Test all HJC packages
         run: go test -count=1 ./...
       - name: Vet all HJC packages
