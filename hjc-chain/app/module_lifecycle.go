@@ -6,6 +6,8 @@ import (
 	abci "github.com/cometbft/cometbft/abci/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
+	"github.com/cosmos/cosmos-sdk/x/auth/ante"
+	"github.com/cosmos/cosmos-sdk/x/auth/posthandler"
 )
 
 // InitializeHJCModuleManager installs module services and all BaseApp lifecycle
@@ -52,6 +54,24 @@ func (app *HJCApp) InitializeHJCModuleManager(modules ...module.AppModule) error
 	app.SetPreBlocker(app.PreBlocker)
 	app.SetBeginBlocker(app.BeginBlocker)
 	app.SetEndBlocker(app.EndBlocker)
+
+	anteHandler, err := ante.NewAnteHandler(ante.HandlerOptions{
+		AccountKeeper:   app.AccountKeeper,
+		BankKeeper:      app.BankKeeper,
+		SignModeHandler: app.Encoding.TxConfig.SignModeHandler(),
+		FeegrantKeeper:  app.FeeGrantKeeper,
+		SigGasConsumer:  ante.DefaultSigVerificationGasConsumer,
+	})
+	if err != nil {
+		return fmt.Errorf("construct HJC ante handler: %w", err)
+	}
+	app.SetAnteHandler(anteHandler)
+
+	postHandler, err := posthandler.NewPostHandler(posthandler.HandlerOptions{})
+	if err != nil {
+		return fmt.Errorf("construct HJC post handler: %w", err)
+	}
+	app.SetPostHandler(postHandler)
 
 	return nil
 }
