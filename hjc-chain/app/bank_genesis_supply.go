@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	sdkmath "cosmossdk.io/math"
-	sdk "github.com/cosmos/cosmos-sdk/types"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 )
 
@@ -19,6 +18,5 @@ func ValidateBankGenesisSupply(balances []banktypes.Balance) error {
 	if total.GT(maxSupply) {
 		return fmt.Errorf("genesis HJC supply %s uhjc exceeds maximum %s uhjc", total, maxSupply)
 	}
-	_ = sdk.NewCoins() // keep SDK coin type registration explicit for this app boundary
 	return nil
 }
