@@ -216,6 +216,24 @@ jobs:
           test "$after_supply" -le 21000000000000
           echo "PASS: transfer committed; recipient gained 1234 uhjc and sender paid exactly 1234 uhjc plus 1 uhjc fee"
           echo "PASS: total uhjc supply increased by the expected 20 uhjc block issuance: $before_supply -> $after_supply uhjc"
+
+          echo "CHECK: submitting a real HJC staking delegation"
+          validator_operator_address="$("$hjcd" keys show validator --bech val -a --keyring-backend test --home "$node_home")"
+          delegate_output="$("$hjcd" tx staking delegate "$validator_operator_address" 1000uhjc --from recipient --keyring-backend test --chain-id hjc-local-1 --node tcp://127.0.0.1:26657 --home "$node_home" --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
+          test "$(jq -er '.code // 0' <<<"$delegate_output")" = "0"
+          staking_height="$(wait_for_height "$((committed_height + 1))")"
+          query_json delegation staking delegation "$recipient_address" "$validator_operator_address" >"$node_home/delegation.json"
+          jq -e '.delegation_response.balance.denom == "uhjc" and .delegation_response.balance.amount == "1000"' "$node_home/delegation.json" >/dev/null
+          echo "PASS: live staking delegation is recorded in uhjc"
+
+          echo "CHECK: submitting a real HJC undelegation"
+          unbond_output="$("$hjcd" tx staking unbond "$validator_operator_address" 400uhjc --from recipient --keyring-backend test --chain-id hjc-local-1 --node tcp://127.0.0.1:26657 --home "$node_home" --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
+          test "$(jq -er '.code // 0' <<<"$unbond_output")" = "0"
+          unbond_height="$(wait_for_height "$((staking_height + 1))")"
+          query_json unbonding-delegations staking unbonding-delegations "$recipient_address" >"$node_home/unbonding.json"
+          jq -e 'any(.unbonding_responses[]?.entries[]?; .balance == "400")' "$node_home/unbonding.json" >/dev/null
+          echo "PASS: live unbonding entry is recorded for 400 uhjc"
+
           echo "CHECK: snapshotting post-transaction committed state before restart"
           before_app_hash="$(app_hash_at_height "$committed_height")"
           state_snapshot "$committed_height" "$validator_address" "$recipient_address" >"$node_home/state-before.json"
