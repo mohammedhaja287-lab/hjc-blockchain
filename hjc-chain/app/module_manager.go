@@ -92,9 +92,20 @@ func DefaultHJCModuleManagerOrder() HJCModuleManagerOrder {
 
 
 var requiredHJCModules = []string{
-	"auth", "bank", "distribution", "staking", "slashing", "gov",
-	"mint", "genutil", "evidence", "authz", "feegrant", "upgrade",
-	"vesting", "consensus",
+	authtypes.ModuleName,
+	banktypes.ModuleName,
+	distrtypes.ModuleName,
+	stakingtypes.ModuleName,
+	slashingtypes.ModuleName,
+	govtypes.ModuleName,
+	minttypes.ModuleName,
+	genutiltypes.ModuleName,
+	evidencetypes.ModuleName,
+	authztypes.ModuleName,
+	feegrant.ModuleName,
+	upgradetypes.ModuleName,
+	vestingtypes.ModuleName,
+	consensusparamtypes.ModuleName,
 }
 
 // NewHJCModuleManager constructs the module manager only when every required
