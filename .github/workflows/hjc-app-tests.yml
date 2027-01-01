@@ -99,16 +99,43 @@ jobs:
             echo "HJC daemon did not reach block height $minimum_height"
             return 1
           }
+          app_hash_at_height() {
+            local height="$1"
+            curl --fail --silent "http://127.0.0.1:26657/commit?height=$height" |
+              jq -er '.result.signed_header.header.app_hash'
+          }
+          state_snapshot() {
+            local height="$1"
+            local address="$2"
+            "$hjcd" query bank balances "$address" --height "$height" --home "$node_home" --node tcp://127.0.0.1:26657 --output json |
+              jq -S '.'
+            "$hjcd" query bank total --denom uhjc --height "$height" --home "$node_home" --node tcp://127.0.0.1:26657 --output json |
+              jq -S '.'
+            "$hjcd" query staking validators --height "$height" --home "$node_home" --node tcp://127.0.0.1:26657 --output json |
+              jq -S '.'
+          }
 
           start_daemon
           first_height="$(wait_for_height 2)"
           jq -e '.result.node_info.network == "hjc-local-1"' "$node_home/status.json" >/dev/null
+          validator_address="$("$hjcd" keys show validator -a --keyring-backend test --home "$node_home")"
+          before_app_hash="$(app_hash_at_height "$first_height")"
+          state_snapshot "$first_height" "$validator_address" >"$node_home/state-before.json"
           kill -TERM "$daemon_pid"
           wait "$daemon_pid"
           daemon_pid=""
+
           start_daemon
           recovered_height="$(wait_for_height "$((first_height + 1))")"
-          echo "HJC daemon restarted successfully: height $first_height -> $recovered_height"
+          after_app_hash="$(app_hash_at_height "$first_height")"
+          state_snapshot "$first_height" "$validator_address" >"$node_home/state-after.json"
+
+          test "$before_app_hash" = "$after_app_hash"
+          diff -u "$node_home/state-before.json" "$node_home/state-after.json"
+          echo "PASS: recovered committed state at height $first_height"
+          echo "PASS: AppHash unchanged: $before_app_hash"
+          echo "PASS: validator balance, total supply, and validator set unchanged"
+          echo "PASS: daemon restarted and continued block production: $first_height -> $recovered_height"
       - name: Test all HJC packages
         run: go test -count=1 ./...
       - name: Vet all HJC packages
