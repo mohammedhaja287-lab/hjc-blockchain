@@ -19,13 +19,42 @@ prototype remains at the module root and is not replaced by this scaffold.
 - Precision: 6 decimal places
 - Maximum supply target: 21,000,000 HJC (21,000,000,000,000 uhjc)
 
-## Important status
+## Implementation status
 
-The constants in `chain_config.go` document the approved parameters. They do
-not enforce the maximum supply. Consensus/application-level supply enforcement,
-genesis validation, module wiring, CLI commands, and integration tests remain
-required before this can be called a working HJC chain application.
+The constants and validation helpers are foundation code, not a working chain.
+The maximum supply is not yet consensus-enforced. Do not launch a network or
+fund accounts on the basis of these helpers.
 
-The next implementation step is to wire the SDK runtime and standard modules
-(auth, bank, staking, governance, mint, distribution, slashing, and upgrade),
-then add the HJC supply constraint in application state-transition logic.
+## SDK application architecture
+
+The pinned v0.55.x SDK release includes the classic SimApp application
+constructor pattern under `simapp/app.go`; the SDK release branch does not
+provide the newer `app_config.go` / `app_di.go` layout described in some
+newer documentation. HJC implementation must follow the exact v0.55.x APIs
+and use the release's SimApp as the reference, rather than copying APIs from
+another SDK release.
+
+The implementation sequence is:
+
+1. Add HJC's application constructor, codecs, KV stores, keepers, module
+   manager, service registration, ante/post handlers, and genesis lifecycle.
+2. Install the HJC mint restriction on the actual bank keeper and audit every
+   supply-changing path, including minting and module-account operations.
+3. Validate aggregate bank genesis balances and total supply before genesis
+   state is committed.
+4. Add the `hjcd` daemon CLI, node-home defaults, chain initialization,
+   genesis commands, and start command.
+5. Add app construction, genesis, transaction, supply-cap, restart/recovery,
+   and multi-node integration tests.
+6. Commit generated dependency checksums and require CI to format, build, vet,
+   and test the complete application.
+
+## Safety boundaries
+
+- Keep the legacy prototype at the module root unchanged.
+- `hjc-local-1` is development-only; production chain ID remains undecided.
+- The `cosmos` account prefix is approved and must not be changed without
+  explicit approval.
+- A helper test passing does not prove consensus enforcement. Stage 2 cannot
+  be marked complete until the real app, daemon, genesis path, and integration
+  tests pass.
