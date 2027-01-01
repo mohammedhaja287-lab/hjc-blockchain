@@ -60,7 +60,8 @@ func TestHJCInitChainerRejectsOverSupplyBeforeModuleInitialization(t *testing.T)
 
 	modules := &initTestModuleManager{}
 	upgrades := &initTestUpgradeKeeper{}
-	initChainer := NewHJCInitChainer(nil, modules, upgrades)
+	appCodec := codec.NewProtoCodec(codectypes.NewInterfaceRegistry())
+	initChainer := NewHJCInitChainer(appCodec, modules, upgrades)
 	_, err = initChainer(sdk.Context{}, &abci.RequestInitChain{AppStateBytes: appState})
 	if err == nil || !strings.Contains(err.Error(), "exceeds maximum") {
 		t.Fatalf("expected HJC supply-cap rejection, got %v", err)
