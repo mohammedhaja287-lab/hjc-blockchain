@@ -161,6 +161,9 @@ func NewHJCModuleManager(modules ...module.AppModule) (*module.Manager, error) {
 	}
 
 	manager := module.NewManager(modules...)
+	if err := validateHJCModuleImplementations(manager.Modules); err != nil {
+		return nil, err
+	}
 	order := DefaultHJCModuleManagerOrder()
 	manager.SetOrderPreBlockers(order.PreBlockers...)
 	manager.SetOrderBeginBlockers(order.BeginBlockers...)
@@ -180,11 +183,7 @@ func ConfigureHJCModuleManager(manager *module.Manager, configurator module.Conf
 	if configurator == nil {
 		return fmt.Errorf("HJC module configurator is required")
 	}
-	names := make([]string, 0, len(manager.Modules))
-	for name := range manager.Modules {
-		names = append(names, name)
-	}
-	if err := validateHJCModuleNames(names); err != nil {
+	if err := validateHJCModuleImplementations(manager.Modules); err != nil {
 		return fmt.Errorf("invalid HJC module manager: %w", err)
 	}
 
