@@ -19,7 +19,7 @@ These checks establish compilation and the current automated test suite only. Th
 | Area | Current implementation | Verification still required |
 |---|---|---|
 | App foundation | `NewHJCApp` builds BaseApp, shared encoding, store keys and core keepers. | Real daemon startup and persistent DB initialization. |
-| Core keepers | Auth/account and bank keepers are constructed; the bank keeper is wrapped with `EnforceHJCSupplyCap`. | Exercise the restricted keeper's actual `MintCoins` method at and above the cap. |
+| Core keepers | Auth/account and bank keepers are constructed; the bank keeper is wrapped with `EnforceHJCSupplyCap`. | Actual `MintCoins` exact-cap and over-cap behavior is covered by `TestRestrictedBankKeeperEnforcesHJCSupplyCap`; full app runtime remains to be verified. |
 | Module keepers | Staking, mint, distribution, slashing, governance, upgrade, evidence, feegrant and authz keepers are initialized. Mint-capable modules receive the shared restricted bank keeper. | Verify runtime module behavior and ensure no alternate supply mutation path bypasses the bank keeper. |
 | Module manager | Selected SDK AppModules, basic manager, configurator and service registration are wired. | Exercise full module genesis and representative transactions. |
 | Lifecycle | InitChainer, pre-blocker, begin-blocker, end-blocker, ante handler and post handler are installed. | Execute InitChain with valid and invalid app genesis; verify invalid genesis stops before module initialization. |
@@ -50,7 +50,7 @@ These checks establish compilation and the current automated test suite only. Th
 2. Start the daemon against that home and confirm it reaches a running consensus node state.
 3. Execute the installed InitChain path with valid genesis and verify module initialization succeeds.
 4. Execute InitChain with over-cap bank genesis and verify it fails before any module InitGenesis side effect.
-5. Call the actual restricted bank keeper `MintCoins` path: mint to the exact cap successfully, then reject any additional `uhjc`.
+5. **Completed in automated tests:** call the actual restricted bank keeper `MintCoins` path; mint to the exact cap successfully, reject additional `uhjc`, and confirm rejected mint does not change supply.
 6. Stop and restart the daemon using the same persistent home; verify the committed application state and height are recovered.
 7. Run the full CI workflow on the final Stage 2 commit and retain the successful run link.
 
@@ -63,3 +63,6 @@ GitHub Actions run [#118](https://github.com/mohammedhaja287-lab/hjc-blockchain/
 GitHub Actions run [#119](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53150630374) passed on commit `e5e493910b54344ee3b0bae312c3b33a7092be94`. The completed `hjc-go` job reports success for formatting, dependency resolution, `go test -count=1 ./...`, `go vet ./...`, and `go build ./...`. This confirms the audit-document commit is green; it does not close any of the six runtime/keeper evidence items above.
 
 GitHub Actions run [#120](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53151467959) passed on commit `c1eda726f7a6e270a117a0e3a723c479f222cce1`. The completed `hjc-go` job reports success for formatting, dependency resolution, `go test -count=1 ./...`, `go vet ./...`, and `go build ./...`. This is the latest green CI evidence; it does not close any of the six runtime/keeper evidence items above.
+
+
+GitHub Actions run [#125](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53152878066) passed on commit `8b00b8bb50b6a7830397bfc5003a9c54b2a4605a`. Formatting, dependency resolution, `go test -count=1 ./...`, `go vet ./...`, and `go build ./...` all completed successfully. This run includes `TestRestrictedBankKeeperEnforcesHJCSupplyCap`, which exercises the actual restricted bank keeper mint path at the exact supply cap and verifies an additional mint is rejected without changing supply. The daemon/InitChain/restart runtime evidence remains outstanding.
