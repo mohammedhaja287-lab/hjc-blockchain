@@ -1,9 +1,9 @@
 # HJC Stage 3 — Native Coin Implementation Audit
 
-Status: **IN PROGRESS — core denomination, staking, transfer, constructor-wired supply-cap enforcement, and CI checks verified; reward-path coverage and full acceptance remain open**
+Status: **IN PROGRESS — denomination, staking, transfer, constructor-wired supply-cap enforcement, and SDK mint BeginBlocker cap integration verified; broader reward-path coverage and full acceptance remain open**
 Branch: `stage-3-hjc-native-coin`
-Latest verified CI commit: `fa02cd8ccc3fb49ad024eedb79da7840ddfbafbe` (run #241)
-CI: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53208523590
+Latest verified CI commit: `29e07d3f486e311ca87324aab855b4a4304c7c77` (run #249)
+CI: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53209375771
 Roadmap objective: implement HJC as the chain's native coin.
 
 ## 1. Fixed, approved parameters
@@ -24,16 +24,17 @@ Roadmap objective: implement HJC as the chain's native coin.
 - **Supply-cap keeper wiring is present in the real application construction:** `NewHJCCoreKeepers` wraps the bank keeper with `EnforceHJCSupplyCap`; `NewHJCAppFoundation` stores that returned keeper; `InitializeHJCModuleKeepers` passes the shared keeper to staking, mint, distribution, and governance; `InitializeHJCModules` passes it to bank and the other bank-dependent modules. Do not remove or bypass this shared keeper.
 - `TestRestrictedBankKeeperEnforcesHJCSupplyCap` verifies minting up to exactly 21,000,000,000,000 `uhjc` succeeds, a further 1 `uhjc` is rejected, and rejected minting does not change supply. `TestHJCMintingRestriction` also covers above-cap rejection and non-HJC denomination handling.
 - `TestHJCInitChainerRejectsOverSupplyBeforeModuleInitialization` verifies over-cap bank genesis is rejected before module initialization.
-- **New constructor-path integration test:** `TestNewHJCCoreKeepersEnforcesHJCSupplyCap` uses the actual `NewHJCCoreKeepers` constructor, confirms a mint up to the exact maximum succeeds, confirms the next 1 `uhjc` is rejected, and confirms supply remains unchanged after rejection. This is a core-keeper-constructor integration test; it does not claim to exercise the entire running application constructor.
-- **CI #241** (commit `fa02cd8ccc3fb49ad024eedb79da7840ddfbafbe`) passed all 9 workflow steps: formatting, IAVL recovery, validator genesis/daemon/restart smoke test, all HJC package tests (including the constructor-path supply-cap test), `go vet`, and `go build`.
+- **Core-keeper constructor integration test:** `TestNewHJCCoreKeepersEnforcesHJCSupplyCap` uses the actual `NewHJCCoreKeepers` constructor, confirms a mint up to the exact maximum succeeds, confirms the next 1 `uhjc` is rejected, and confirms supply remains unchanged after rejection. This tests the core-keeper constructor path; it does not claim to exercise every path in the full running application.
+- **SDK mint-module BeginBlocker integration test:** `TestHJCMintModuleBeginBlockRespectsSupplyCap` constructs the actual HJC core keepers, passes the resulting restricted bank keeper to the Cosmos SDK mint keeper, and invokes the SDK `mintmodule.BeginBlocker` entry point. A controlled test MintFn mints 1 `uhjc`: issuance up to the exact HJC maximum succeeds, the next BeginBlocker issuance is rejected, and supply remains unchanged. The fixed MintFn is a test fixture, not a production inflation or reward policy.
+- **CI #249** (commit `29e07d3f486e311ca87324aab855b4a4304c7c77`) passed all 9 workflow steps: formatting, dependency resolution/IAVL recovery, validator genesis/daemon/restart smoke test, all HJC package tests (including the mint BeginBlocker integration test), `go vet`, and `go build`.
 - CI #235 verified live bank transfer and a 1 `uhjc` fee, live delegation of 1,000 `uhjc`, live unbonding of 400 `uhjc`, block issuance of 20 `uhjc` in the tested interval, supply remaining at or below the cap in that run, restart recovery, and unchanged AppHash/state at the checked height.
 
 ## 3. Remaining verification and decisions
 
-1. **Mint and reward paths:** the mint module receives the restricted bank keeper, and live block issuance was observed in CI #235. The shared keeper wiring is confirmed in source, but add explicit integration coverage for the configured mint/reward issuance path at the supply boundary before claiming all reward flows are verified. Do not invent inflation or reward parameters.
+1. **Broader reward/distribution paths:** the mint BeginBlocker issuance entry point is now explicitly tested at the cap boundary, and source wiring confirms the distribution module receives the restricted bank keeper. Additional integration coverage is still needed for relevant distribution, validator-reward, and withdrawal paths before claiming every configured reward flow is verified. Do not invent inflation or reward parameters.
 2. **Fees and gas:** a real transfer paid a 1 `uhjc` fee; CI starts the local test node with `0uhjc` minimum gas price. This is development-test configuration, not an approved production minimum gas price or fee schedule.
 3. **Genesis allocation and distribution:** no deterministic initial HJC allocation has been approved. Do not invent recipients or amounts.
-4. **Full acceptance:** rerun the complete native-coin integration suite after the remaining tests and document the exact successful commit/run.
+4. **Full acceptance:** complete remaining native-coin integration coverage, rerun the complete suite, and document the exact successful commit/run.
 
 ## 4. Decisions intentionally not invented
 
