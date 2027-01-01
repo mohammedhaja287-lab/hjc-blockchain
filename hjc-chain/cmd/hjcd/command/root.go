@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"cosmossdk.io/client/v2/helpers"
@@ -93,7 +94,13 @@ func NewRootCmd() *cobra.Command {
 		DefaultNodeHome,
 		newApp,
 		exportApp,
-		server.StartCmdOptions{},
+		server.StartCmdOptions{
+			DBOpener: func(rootDir string, backendType dbm.BackendType) (dbm.DB, error) {
+				dataDir := filepath.Join(rootDir, "data")
+				fmt.Fprintf(os.Stderr, "HJC_DB_OPEN root=%q data=%q backend=%q\\n", rootDir, dataDir, backendType)
+				return dbm.NewDB("application", backendType, dataDir)
+			},
+		},
 	)
 	return rootCmd
 }
