@@ -47,6 +47,9 @@ func NewHJCInitChainer(
 		if err := ValidateAppGenesisState(genesisState); err != nil {
 			return nil, fmt.Errorf("HJC genesis validation failed: %w", err)
 		}
+		if err := EnsureHJCDenomMetadata(genesisState); err != nil {
+			return nil, fmt.Errorf("HJC denomination metadata validation failed: %w", err)
+		}
 
 		if appCodec == nil {
 			return nil, fmt.Errorf("HJC application codec is required")
