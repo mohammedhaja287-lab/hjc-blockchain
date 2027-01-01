@@ -44,15 +44,14 @@ func NewHJCInitChainer(
 		if err := json.Unmarshal(req.AppStateBytes, &genesisState); err != nil {
 			return nil, fmt.Errorf("decode HJC application genesis: %w", err)
 		}
-		if err := ValidateAppGenesisState(genesisState); err != nil {
+		if appCodec == nil {
+			return nil, fmt.Errorf("HJC application codec is required")
+		}
+		if err := ValidateAppGenesisState(genesisState, appCodec); err != nil {
 			return nil, fmt.Errorf("HJC genesis validation failed: %w", err)
 		}
 		if err := EnsureHJCDenomMetadata(genesisState); err != nil {
 			return nil, fmt.Errorf("HJC denomination metadata validation failed: %w", err)
-		}
-
-		if appCodec == nil {
-			return nil, fmt.Errorf("HJC application codec is required")
 		}
 		if err := upgradeKeeper.SetModuleVersionMap(ctx, modules.GetVersionMap()); err != nil {
 			return nil, fmt.Errorf("set HJC module version map: %w", err)
