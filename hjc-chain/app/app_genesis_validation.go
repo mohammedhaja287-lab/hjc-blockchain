@@ -43,7 +43,7 @@ func ValidateAppGenesisState(appState map[string]json.RawMessage, appCodec codec
 		return fmt.Errorf("missing %s module genesis state", minttypes.ModuleName)
 	}
 	var mintGenesis minttypes.GenesisState
-	if err := json.Unmarshal(rawMintGenesis, &mintGenesis); err != nil {
+	if err := appCodec.UnmarshalJSON(rawMintGenesis, &mintGenesis); err != nil {
 		return fmt.Errorf("decode %s module genesis: %w", minttypes.ModuleName, err)
 	}
 	if mintGenesis.Params.MintDenom != BaseDenom {
