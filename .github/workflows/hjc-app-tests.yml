@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - migration/cosmos-sdk-cometbft
+      - stage-3-hjc-native-coin
     paths:
       - "hjc-chain/**"
       - ".github/workflows/hjc-app-tests.yml"
@@ -179,6 +180,10 @@ jobs:
           first_height="$(wait_for_height 2)"
           echo "CHECK: first_height=$first_height"
           jq -e '.result.node_info.network == "hjc-local-1"' "$node_home/status.json" >/dev/null
+          echo "CHECK: validating committed HJC denomination metadata"
+          query_json hjc-denom-metadata bank denom-metadata uhjc >"$node_home/hjc-denom-metadata.json"
+          jq -e '.metadata.base == "uhjc" and .metadata.display == "HJC" and any(.metadata.denom_units[]; .denom == "HJC" and .exponent == 6)' "$node_home/hjc-denom-metadata.json" >/dev/null
+          echo "PASS: bank query returns HJC native denomination metadata (uhjc -> HJC, 6 decimals)"
           echo "CHECK: validating chain ID"
           validator_address="$("$hjcd" keys show validator -a --keyring-backend test --home "$node_home")"
           recipient_address="$("$hjcd" keys show recipient -a --keyring-backend test --home "$node_home")"
