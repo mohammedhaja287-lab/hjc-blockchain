@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"cosmossdk.io/log/v2"
-	dbm "github.com/cosmos/cosmos-db"
 	abci "github.com/cometbft/cometbft/abci/types"
 	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
+	dbm "github.com/cosmos/cosmos-db"
 	"github.com/cosmos/cosmos-sdk/baseapp"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
@@ -44,10 +44,10 @@ func TestRestrictedBankKeeperMintCoinsEnforcesHJCSupplyCap(t *testing.T) {
 	}
 	now := time.Now().UTC()
 	if _, err := hjc.InitChain(&abci.RequestInitChain{
-		Time:            now,
-		ChainId:         ChainID,
-		InitialHeight:   1,
-		AppStateBytes:   genesisBytes,
+		Time:          now,
+		ChainId:       ChainID,
+		InitialHeight: 1,
+		AppStateBytes: genesisBytes,
 	}); err != nil {
 		t.Fatalf("initialize HJC chain: %v", err)
 	}
