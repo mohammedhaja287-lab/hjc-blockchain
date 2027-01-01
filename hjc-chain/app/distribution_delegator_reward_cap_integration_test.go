@@ -61,6 +61,8 @@ func TestHJCDelegatorRewardWithdrawalPreservesSupply(t *testing.T) {
 	validator.Tokens = sdkmath.NewInt(100)
 	validator.DelegatorShares = sdkmath.LegacyNewDec(100)
 	delegation := stakingtypes.NewDelegation(delAddr.String(), valCodec.BytesToString(valAddr), sdkmath.LegacyNewDec(100))
+	stakingKeeper.EXPECT().Validator(gomock.Any(), valAddr).Return(validator, nil).AnyTimes()
+	stakingKeeper.EXPECT().Delegation(gomock.Any(), delAddr, valAddr).Return(delegation, nil).AnyTimes()
 
 	distributionKeeper := distrkeeper.NewKeeper(
 		encoding.Codec,
@@ -89,9 +91,6 @@ func TestHJCDelegatorRewardWithdrawalPreservesSupply(t *testing.T) {
 	ctx = ctx.WithBlockHeight(2)
 	rewards := sdk.DecCoins{sdk.NewDecCoinFromDec(BaseDenom, sdkmath.LegacyNewDec(10))}
 	require.NoError(t, distributionKeeper.AllocateTokensToValidator(ctx, validator, rewards))
-
-	stakingKeeper.EXPECT().Validator(gomock.Any(), valAddr).Return(validator, nil).AnyTimes()
-	stakingKeeper.EXPECT().Delegation(gomock.Any(), delAddr, valAddr).Return(delegation, nil).AnyTimes()
 
 	supplyBefore := core.BankKeeper.GetSupply(ctx, BaseDenom).Amount
 	withdrawn, err := distributionKeeper.WithdrawDelegationRewards(ctx, delAddr, valAddr)
