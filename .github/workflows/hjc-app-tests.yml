@@ -155,7 +155,7 @@ jobs:
             local height="$1"
             local address="$2"
             query_json balances bank balances "$address" --height "$height"
-            query_json supply bank total --denom uhjc --height "$height"
+            query_json supply bank total-supply-of uhjc --height "$height"
             query_json validators staking validators --height "$height"
           }
 
