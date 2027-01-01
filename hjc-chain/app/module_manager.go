@@ -90,6 +90,53 @@ func DefaultHJCModuleManagerOrder() HJCModuleManagerOrder {
 	}
 }
 
+
+var requiredHJCModules = []string{
+	"auth", "bank", "distribution", "staking", "slashing", "gov",
+	"mint", "genutil", "evidence", "authz", "feegrant", "upgrade",
+	"vesting", "consensus",
+}
+
+// NewHJCModuleManager constructs the module manager only when every required
+// HJC SDK module is present. This prevents lifecycle ordering from silently
+// being configured against an incomplete application.
+func NewHJCModuleManager(modules ...module.AppModule) (*module.Manager, error) {
+	if len(modules) == 0 {
+		return nil, fmt.Errorf("HJC SDK modules are required")
+	}
+
+	seen := make(map[string]bool, len(modules))
+	for _, mod := range modules {
+		if mod == nil {
+			return nil, fmt.Errorf("HJC SDK module cannot be nil")
+		}
+		name := mod.Name()
+		if seen[name] {
+			return nil, fmt.Errorf("duplicate HJC SDK module %q", name)
+		}
+		seen[name] = true
+	}
+
+	var missing []string
+	for _, name := range requiredHJCModules {
+		if !seen[name] {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) != 0 {
+		return nil, fmt.Errorf("HJC SDK module set is incomplete; missing: %v", missing)
+	}
+
+	manager := module.NewManager(modules...)
+	order := DefaultHJCModuleManagerOrder()
+	manager.SetOrderPreBlockers(order.PreBlockers...)
+	manager.SetOrderBeginBlockers(order.BeginBlockers...)
+	manager.SetOrderEndBlockers(order.EndBlockers...)
+	manager.SetOrderInitGenesis(order.InitGenesis...)
+	manager.SetOrderExportGenesis(order.ExportGenesis...)
+	return manager, nil
+}
+
 // ConfigureHJCModuleManager applies the canonical HJC lifecycle order and
 // registers module services with the supplied configurator. It deliberately
 // does not construct modules or keepers; those must be wired by HJCApp.
@@ -100,13 +147,6 @@ func ConfigureHJCModuleManager(manager *module.Manager, configurator module.Conf
 	if configurator == nil {
 		return fmt.Errorf("HJC module configurator is required")
 	}
-
-	order := DefaultHJCModuleManagerOrder()
-	manager.SetOrderPreBlockers(order.PreBlockers...)
-	manager.SetOrderBeginBlockers(order.BeginBlockers...)
-	manager.SetOrderEndBlockers(order.EndBlockers...)
-	manager.SetOrderInitGenesis(order.InitGenesis...)
-	manager.SetOrderExportGenesis(order.ExportGenesis...)
 
 	if err := manager.RegisterServices(configurator); err != nil {
 		return fmt.Errorf("register HJC module services: %w", err)
