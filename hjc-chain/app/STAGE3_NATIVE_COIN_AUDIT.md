@@ -29,7 +29,14 @@ Roadmap objective: implement HJC as the chain's native coin.
 - **CI #249** (commit `29e07d3f486e311ca87324aab855b4a4304c7c77`) passed all 9 workflow steps: formatting, dependency resolution/IAVL recovery, validator genesis/daemon/restart smoke test, all HJC package tests (including the mint BeginBlocker integration test), `go vet`, and `go build`.
 - CI #235 verified live bank transfer and a 1 `uhjc` fee, live delegation of 1,000 `uhjc`, live unbonding of 400 `uhjc`, block issuance of 20 `uhjc` in the tested interval, supply remaining at or below the cap in that run, restart recovery, and unchanged AppHash/state at the checked height.
 
-## 3. Remaining verification and decisions
+## 3. Source-level reward and withdrawal path audit
+
+- The Cosmos SDK v0.55.2 distribution `BankKeeper` interface exposes balance queries and account/module send operations; it does not expose `MintCoins`. Distribution reward withdrawals use the distribution module account to send integer rewards to the delegator/validator withdrawal address. Decimal remainders are retained in the community-pool accounting. This is a transfer of already-issued funds, not new issuance.
+- The Cosmos SDK v0.55.2 staking `BankKeeper` interface exposes delegation, undelegation, module transfers, supply queries, and burns; it does not expose `MintCoins`. Delegation and unbonding therefore move existing uhjc between accounts/module accounts, while slashing burns can reduce supply.
+- HJC's `InitializeHJCModuleKeepers` passes the same restricted `app.BankKeeper` to staking, mint, and distribution keepers. `InitializeHJCModules` constructs the distribution and staking modules from those keepers. This source audit supports the conclusion that standard distribution withdrawals and staking transfers do not have a separate mint capability.
+- This is source/interface and constructor-wiring evidence, not an executed end-to-end reward-withdrawal test. Dedicated runtime tests for delegator reward withdrawal, validator commission withdrawal, and unbonding supply invariance remain required before marking those paths fully tested.
+
+## 4. Remaining verification and decisions
 
 1. **Broader reward/distribution paths:** the mint BeginBlocker issuance entry point is now explicitly tested at the cap boundary, and source wiring confirms the distribution module receives the restricted bank keeper. Additional integration coverage is still needed for relevant distribution, validator-reward, and withdrawal paths before claiming every configured reward flow is verified. Do not invent inflation or reward parameters.
 2. **Fees and gas:** a real transfer paid a 1 `uhjc` fee; CI starts the local test node with `0uhjc` minimum gas price. This is development-test configuration, not an approved production minimum gas price or fee schedule.
