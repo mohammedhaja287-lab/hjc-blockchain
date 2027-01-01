@@ -6,19 +6,55 @@ import (
 	"testing"
 
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
+	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
+	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 )
 
-func TestValidateAppGenesisState(t *testing.T) {
+func defaultHJCGenesisState(t *testing.T) map[string]json.RawMessage {
+	t.Helper()
 	bankGenesis := banktypes.DefaultGenesisState()
-	rawBankGenesis, err := json.Marshal(bankGenesis)
-	if err != nil {
-		t.Fatalf("marshal default bank genesis: %v", err)
+	stakingGenesis := stakingtypes.DefaultGenesisState()
+	stakingGenesis.Params.BondDenom = BaseDenom
+	mintGenesis := minttypes.DefaultGenesisState()
+	mintGenesis.Params.MintDenom = BaseDenom
+	state := map[string]json.RawMessage{}
+	for name, value := range map[string]any{
+		banktypes.ModuleName: bankGenesis,
+		stakingtypes.ModuleName: stakingGenesis,
+		minttypes.ModuleName: mintGenesis,
+	} {
+		raw, err := json.Marshal(value)
+		if err != nil { t.Fatalf("marshal %s genesis: %v", name, err) }
+		state[name] = raw
 	}
+	return state
+}
 
-	if err := ValidateAppGenesisState(map[string]json.RawMessage{
-		banktypes.ModuleName: rawBankGenesis,
-	}); err != nil {
-		t.Fatalf("valid default app genesis rejected: %v", err)
+func TestValidateAppGenesisState(t *testing.T) {
+	if err := ValidateAppGenesisState(defaultHJCGenesisState(t)); err != nil {
+		t.Fatalf("valid HJC app genesis rejected: %v", err)
+	}
+}
+
+func TestValidateAppGenesisStateRejectsWrongStakingBondDenom(t *testing.T) {
+	state := defaultHJCGenesisState(t)
+	genesis := stakingtypes.DefaultGenesisState()
+	genesis.Params.BondDenom = "stake"
+	state[stakingtypes.ModuleName], _ = json.Marshal(genesis)
+	err := ValidateAppGenesisState(state)
+	if err == nil || !strings.Contains(err.Error(), "staking bond denomination") {
+		t.Fatalf("expected wrong staking denomination rejection, got %v", err)
+	}
+}
+
+func TestValidateAppGenesisStateRejectsWrongMintDenom(t *testing.T) {
+	state := defaultHJCGenesisState(t)
+	genesis := minttypes.DefaultGenesisState()
+	genesis.Params.MintDenom = "stake"
+	state[minttypes.ModuleName], _ = json.Marshal(genesis)
+	err := ValidateAppGenesisState(state)
+	if err == nil || !strings.Contains(err.Error(), "mint denomination") {
+		t.Fatalf("expected wrong mint denomination rejection, got %v", err)
 	}
 }
 
@@ -30,9 +66,9 @@ func TestValidateAppGenesisStateRejectsMissingBankGenesis(t *testing.T) {
 }
 
 func TestValidateAppGenesisStateRejectsMalformedBankGenesis(t *testing.T) {
-	err := ValidateAppGenesisState(map[string]json.RawMessage{
-		banktypes.ModuleName: json.RawMessage(`{"balances":`),
-	})
+	state := defaultHJCGenesisState(t)
+	state[banktypes.ModuleName] = json.RawMessage(`{"balances":`)
+	err := ValidateAppGenesisState(state)
 	if err == nil || !strings.Contains(err.Error(), "decode bank module genesis") {
 		t.Fatalf("expected bank genesis decode error, got %v", err)
 	}
