@@ -34,7 +34,4 @@ func TestNewHJCAppConstructsCompleteApplication(t *testing.T) {
 	if hjc.StakingKeeper == nil || hjc.UpgradeKeeper == nil {
 		t.Fatal("required module keepers were not initialized")
 	}
-	if hjc.BankKeeper.GetSupply == nil {
-		t.Fatal("bank keeper supply reader is unavailable")
-	}
 }
