@@ -22,9 +22,8 @@ func TestGoLevelDBPreservesEmptyIAVLRootAfterReopen(t *testing.T) {
 	if err := db.Set(fullKey, []byte{}); err != nil {
 		t.Fatalf("persist empty IAVL root: %v", err)
 	}
-	if err := db.Sync(); err != nil {
-		t.Fatalf("sync empty IAVL root: %v", err)
-	}
+	// Closing GoLevelDB flushes its pending writes; Sync is not part of the
+	// cosmos-db DB interface.
 	if err := db.Close(); err != nil {
 		t.Fatalf("close GoLevelDB: %v", err)
 	}
