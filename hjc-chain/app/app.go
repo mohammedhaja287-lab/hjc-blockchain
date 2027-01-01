@@ -3,6 +3,14 @@ package app
 import (
 	"fmt"
 
+	"cosmossdk.io/client/v2/autocli"
+	"cosmossdk.io/core/appmodule"
+	"github.com/cosmos/cosmos-sdk/client"
+	"github.com/cosmos/cosmos-sdk/codec/address"
+	"github.com/cosmos/cosmos-sdk/runtime/services"
+	sdk "github.com/cosmos/cosmos-sdk/types"
+	"github.com/cosmos/cosmos-sdk/types/module"
+
 	"cosmossdk.io/log/v2"
 	dbm "github.com/cosmos/cosmos-db"
 	"github.com/cosmos/cosmos-sdk/baseapp"
@@ -49,4 +57,29 @@ func NewHJCApp(
 	}
 
 	return hjcApp, nil
+}
+
+
+// AutoCliOpts exposes HJC module gRPC query and transaction services through
+// the SDK's generated CLI. SDK v0.55 migrated core module queries to AutoCLI;
+// BasicModuleManager.AddQueryCommands alone cannot register bank or staking.
+func (app *HJCApp) AutoCliOpts(clientCtx client.Context) autocli.AppOptions {
+	modules := make(map[string]appmodule.AppModule)
+	if app != nil && app.ModuleManager != nil {
+		for _, moduleInstance := range app.ModuleManager.Modules {
+			if named, ok := moduleInstance.(module.HasName); ok {
+				if appModule, ok := moduleInstance.(appmodule.AppModule); ok {
+					modules[named.Name()] = appModule
+				}
+			}
+		}
+	}
+	return autocli.AppOptions{
+		Modules:                modules,
+		ModuleOptions:          services.ExtractAutoCLIOptions(app.ModuleManager.Modules),
+		AddressCodec:           app.AccountKeeper.AddressCodec(),
+		ValidatorAddressCodec:  address.NewBech32Codec(sdk.GetConfig().GetBech32ValidatorAddrPrefix()),
+		ConsensusAddressCodec:  address.NewBech32Codec(sdk.GetConfig().GetBech32ConsensusAddrPrefix()),
+		ClientCtx:              clientCtx,
+	}
 }
