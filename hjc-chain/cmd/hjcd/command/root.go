@@ -136,7 +136,7 @@ func exportApp(
 		return servertypes.ExportedApp{}, err
 	}
 	if height >= 0 {
-		if err := hjc.LoadHeight(height); err != nil {
+		if err := hjc.LoadVersion(int(height)); err != nil {
 			return servertypes.ExportedApp{}, err
 		}
 	} else if err := hjc.LoadLatestVersion(); err != nil {
