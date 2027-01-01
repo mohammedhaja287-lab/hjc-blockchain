@@ -1,9 +1,10 @@
 # HJC Stage 3 — Native Coin Implementation Audit
 
-Status: **IN PROGRESS — native denomination, staking, transfer, supply-cap enforcement, SDK mint BeginBlocker, validator commission withdrawal, delegator reward withdrawal, and unbonding supply-invariance integration tests are implemented and pass CI; final Stage 3 acceptance review remains open**
+Status: **IN PROGRESS — configured SDK supply paths and standard reward/transfer invariants are covered by implementation tests and passing CI. Broader custom-module, upgrade-handler, and production-readiness review remains open.**
 Branch: `stage-3-hjc-native-coin`
-Latest verified push CI commit: `0fff07bf8077789a1b4cc70f645dde2de6b8457f` (push run #277 passed all 9 steps). Matching PR run #278 is still in progress.
-CI: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53213697057
+Latest verified CI: push run #279 and matching PR run #278 both passed all 9 workflow steps.
+- Push: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53214045423
+- Pull request: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53213703240
 Roadmap objective: implement HJC as the chain's native coin.
 
 ## 1. Fixed, approved parameters
@@ -16,45 +17,65 @@ Roadmap objective: implement HJC as the chain's native coin.
 - Account, validator, and consensus Bech32 prefix: `cosmos` (approved; do not change).
 - `hjc-local-1` is development-only, not a production chain ID.
 
-## 2. Verified implementation and evidence
+## 2. Application wiring and configured module inventory
 
-- `app/chain_config.go` defines the HJC denomination, six-decimal display precision, development chain ID, and maximum supply in base units.
-- `app/denom_metadata.go` defines canonical bank metadata. The InitChainer inserts it into bank genesis, and CI #235 queried the metadata from a running node and verified `uhjc` / `HJC` / exponent 6.
-- `app/app_genesis_validation.go` validates the aggregate `uhjc` bank-genesis supply and requires staking bond denomination and mint denomination to be `uhjc`.
-- **Supply-cap keeper wiring is present in the real application construction:** `NewHJCCoreKeepers` wraps the bank keeper with `EnforceHJCSupplyCap`; `NewHJCAppFoundation` stores that returned keeper; `InitializeHJCModuleKeepers` passes the shared keeper to staking, mint, distribution, and governance; `InitializeHJCModules` passes it to bank and the other bank-dependent modules. Do not remove or bypass this shared keeper.
-- `TestRestrictedBankKeeperEnforcesHJCSupplyCap` verifies minting up to exactly 21,000,000,000,000 `uhjc` succeeds, a further 1 `uhjc` is rejected, and rejected minting does not change supply. `TestHJCMintingRestriction` also covers above-cap rejection and non-HJC denomination handling.
-- `TestHJCInitChainerRejectsOverSupplyBeforeModuleInitialization` verifies over-cap bank genesis is rejected before module initialization.
-- **Core-keeper constructor integration test:** `TestNewHJCCoreKeepersEnforcesHJCSupplyCap` uses the actual `NewHJCCoreKeepers` constructor, confirms a mint up to the exact maximum succeeds, confirms the next 1 `uhjc` is rejected, and confirms supply remains unchanged after rejection. This tests the core-keeper constructor path; it does not claim to exercise every path in the full running application.
-- **SDK mint-module BeginBlocker integration test:** `TestHJCMintModuleBeginBlockRespectsSupplyCap` constructs the actual HJC core keepers, passes the resulting restricted bank keeper to the Cosmos SDK mint keeper, and invokes the SDK `mintmodule.BeginBlocker` entry point. A controlled test MintFn mints 1 `uhjc`: issuance up to the exact HJC maximum succeeds, the next BeginBlocker issuance is rejected, and supply remains unchanged. The fixed MintFn is a test fixture, not a production inflation or reward policy.
-- **CI #277** (commit `0fff07bf8077789a1b4cc70f645dde2de6b8457f`) passed all 9 workflow steps: formatting, dependency resolution/IAVL recovery, validator genesis/daemon/restart smoke test, all HJC package tests, `go vet`, and `go build`. Matching PR run #278 is still running; do not count it as passed until it completes.
-- CI #235 verified live bank transfer and a 1 `uhjc` fee, live delegation of 1,000 `uhjc`, live unbonding of 400 `uhjc`, block issuance of 20 `uhjc` in the tested interval, supply remaining at or below the cap in that run, restart recovery, and unchanged AppHash/state at the checked height.
+- `NewHJCCoreKeepers` wraps the bank keeper with `EnforceHJCSupplyCap`; `NewHJCAppFoundation` stores that restricted keeper.
+- `InitializeHJCModuleKeepers` passes the shared restricted bank keeper to staking, mint, distribution, and governance keepers. `InitializeHJCModules` passes it to bank, vesting, feegrant, governance, slashing, distribution, staking, and authz modules wherever their constructors accept a bank keeper.
+- The default `InitializeHJCModules` constructor registers these 14 SDK modules: genutil, auth, vesting, bank, feegrant, governance, mint, slashing, distribution, staking, upgrade, evidence, authz, and consensus. The canonical module manager requires the corresponding standard modules and sets their lifecycle order.
+- `HJCModuleAccountPermissions` grants the `Minter` permission only to the SDK mint module account. Staking pool accounts have staking/burn permissions; distribution and fee collector accounts have no mint permission. This is evidence about the configured module-account permissions, not a restriction on arbitrary trusted application code.
+- `ValidateAppGenesisState` validates bank genesis and rejects aggregate `uhjc` balances above the maximum; it also requires staking bond denom and mint denom to be `uhjc`. The guarded InitChainer performs these checks before module genesis initialization and ensures canonical denomination metadata.
+- The bank keeper's `MintCoins` path is guarded by the current-supply check. Minting up to exactly 21,000,000,000,000 `uhjc` succeeds; a further 1 `uhjc` is rejected without changing supply.
+- Tests: `TestRestrictedBankKeeperEnforcesHJCSupplyCap`, `TestHJCMintingRestriction`, `TestHJCInitChainerRejectsOverSupplyBeforeModuleInitialization`, and `TestNewHJCCoreKeepersEnforcesHJCSupplyCap`.
+- `TestHJCMintModuleBeginBlockRespectsSupplyCap` invokes the actual SDK mint module BeginBlocker with a controlled test MintFn and the HJC restricted bank keeper. It proves the configured keeper restriction blocks the next unit at the cap. The test MintFn is not a production inflation or reward policy.
 
-## 3. Source-level reward and withdrawal path audit
+## 3. Supply-path audit findings and runtime evidence
 
-- The Cosmos SDK v0.55.2 distribution `BankKeeper` interface exposes balance queries and account/module send operations; it does not expose `MintCoins`. Distribution reward withdrawals use the distribution module account to send integer rewards to the delegator/validator withdrawal address. Decimal remainders are retained in the community-pool accounting. This is a transfer of already-issued funds, not new issuance.
-- The Cosmos SDK v0.55.2 staking `BankKeeper` interface exposes delegation, undelegation, module transfers, supply queries, and burns; it does not expose `MintCoins`. Delegation and unbonding therefore move existing uhjc between accounts/module accounts, while slashing burns can reduce supply.
-- HJC's `InitializeHJCModuleKeepers` passes the same restricted `app.BankKeeper` to staking, mint, and distribution keepers. `InitializeHJCModules` constructs the distribution and staking modules from those keepers. This source audit supports the conclusion that standard distribution withdrawals and staking transfers do not have a separate mint capability.
-- Runtime integration coverage is now present: `TestHJCValidatorCommissionWithdrawalPreservesSupply` exercises the SDK distribution keeper's commission withdrawal; `TestHJCDelegatorRewardWithdrawalPreservesSupply` exercises delegator reward allocation and withdrawal; and `TestHJCUnbondingPreservesSupply` exercises the SDK staking keeper's undelegation completion. Each test checks that total `uhjc` supply is unchanged while funds move to the expected recipient.
-- These are keeper-level integration tests using the actual SDK keepers and HJC restricted bank keeper, not a full multi-validator production-network simulation. They establish the tested withdrawal/transfer invariants but do not prove every possible custom module or future upgrade path.
+| Path | Finding / evidence | Status |
+|---|---|---|
+| Genesis balances | Aggregate bank genesis `uhjc` is validated before module initialization. | Tested |
+| SDK mint BeginBlocker | Actual SDK BeginBlocker uses the restricted HJC bank keeper; exact-cap and over-cap behavior tested. | Tested |
+| Bank transfers and transaction fees | CI #235 exercised a live transfer and a 1 `uhjc` fee. These move existing coins. | Tested in local daemon |
+| Staking delegation / unbonding | SDK staking keeper uses the shared bank keeper; delegation/unbonding move existing funds. `TestHJCUnbondingPreservesSupply` checks total supply after unbonding. | Tested |
+| Validator commission withdrawal | Actual SDK distribution keeper moves commission from distribution module account; `TestHJCValidatorCommissionWithdrawalPreservesSupply` checks total supply unchanged. | Tested |
+| Delegator reward withdrawal | Actual SDK distribution keeper moves rewards from distribution module account; `TestHJCDelegatorRewardWithdrawalPreservesSupply` checks total supply unchanged. | Tested |
+| Slashing | Standard staking/slashing flow can burn coins, which reduces supply rather than increasing it. | Source/interface review; no dedicated HJC runtime test recorded |
+| Vesting, governance deposits, feegrant, authz | Configured standard modules are wired to the shared bank keeper; ordinary transfers do not create supply. | Wiring/source review |
+| Custom modules and upgrade handlers | Not exhaustively audited. A custom module or upgrade handler is trusted application code and could add an alternate state/supply mutation path if implemented unsafely. | Open |
 
-## 4. Remaining verification and decisions
+The Cosmos SDK v0.55.2 staking and distribution bank-keeper interfaces used here expose transfer/burn/query operations, not `MintCoins`. Standard distribution reward withdrawals and staking transfers therefore move existing funds. The mint module is the configured issuance module and receives the restricted bank keeper.
 
-1. **Broader reward/distribution paths:** SDK mint BeginBlocker, validator commission withdrawal, delegator reward withdrawal, and staking unbonding now have integration tests. Before production, audit every enabled module and custom message/service for any alternate supply mutation path, and repeat this review for every SDK upgrade. Do not invent inflation or reward parameters.
-2. **Fees and gas:** a real transfer paid a 1 `uhjc` fee; CI starts the local test node with `0uhjc` minimum gas price. This is development-test configuration, not an approved production minimum gas price or fee schedule.
-3. **Genesis allocation and distribution:** no deterministic initial HJC allocation has been approved. Do not invent recipients or amounts.
-4. **Full acceptance:** confirm matching PR CI #278 passes on the same commit, complete the final Stage 3 acceptance review, and document any remaining scope limitations. The current integration suite covers the configured SDK mint BeginBlocker, validator commission withdrawal, delegator reward withdrawal, and staking unbonding paths listed above; broader audit of all enabled modules/custom messages and future SDK upgrades remains a production-readiness task.
+Runtime keeper-level tests use actual SDK keepers with the HJC restricted bank keeper. They are not a full multi-validator production-network simulation.
 
-## 5. Decisions intentionally not invented
+## 4. Audit limitations and extension-point risks
 
-The current project plan fixes the 21-million maximum but does not define:
-- initial allocation amounts or recipient categories;
-- whether any public sale or premine exists (the project plan says public sale is not planned yet);
-- long-term inflation, block rewards, or issuance schedule;
-- production minimum gas prices or transaction fee schedule;
-- production chain ID.
+- The default `NewHJCApp` path constructs the fixed standard module set above. However, `InitializeHJCModuleManager` accepts caller-supplied modules, and `NewHJCModuleManager` requires the standard modules but does not reject additional modules. Any future custom module must be separately reviewed to confirm it uses the HJC restricted bank keeper and cannot mutate bank supply or state through another route.
+- Upgrade handlers and migrations are trusted code. Every future upgrade must be reviewed for direct store writes, supply changes, altered module permissions, replacement keepers, or new issuance paths.
+- The cap restriction protects the bank keeper's guarded mint path. It is not a proof against arbitrary direct KV-store manipulation by application code, unsafe custom modules, malicious upgrade handlers, or an incorrectly assembled alternate application.
+- SDK module source and interfaces reviewed here correspond to Cosmos SDK v0.55.2. Repeat this audit on every SDK/dependency upgrade and review the exact source version being built.
+- The current evidence does not constitute an independent security audit, formal verification, production deployment test, or full adversarial validator-network test.
 
-Keep development defaults clearly marked as development-only and preserve the fixed maximum supply.
+## 5. Remaining decisions and production work
 
-## 6. Acceptance rule
+1. Complete review of every enabled module, custom message/service, and upgrade/migration handler before production. Add targeted tests for any additional supply-affecting paths found.
+2. Review the slashing/burn path with a dedicated runtime supply-decrease test if Stage 3 acceptance requires runtime coverage of all supply-mutating paths.
+3. No initial allocation amounts or recipient categories have been approved. Do not invent recipients or balances.
+4. No long-term inflation, block reward, or issuance schedule has been approved. Do not infer one from the test MintFn or local CI issuance.
+5. CI's local minimum gas price of `0uhjc` and the tested 1 `uhjc` fee are development evidence, not an approved production fee/gas policy.
+6. Production chain ID remains undecided; `hjc-local-1` is development-only.
+7. Stage 3 acceptance remains open until the remaining review is completed and its evidence is recorded. PR #1 must not be merged unless the user explicitly authorizes the merge.
 
-Mark Stage 3 complete only when the native `uhjc` denomination is wired into actual genesis/runtime state, staking and fees are proven to use `uhjc`, all configured issuance/reward paths are covered by cap enforcement tests, the remaining policy decisions are explicitly approved or deliberately deferred from the stage scope, and the complete native-coin integration suite passes. Do not merge PR #1 until acceptance checks are complete and the user explicitly authorizes the merge.
+## 6. CI evidence
+
+Both latest workflow runs completed successfully with all 9 steps passing:
+- Formatting.
+- Dependency resolution and IAVL recovery.
+- Validator genesis, daemon startup, and restart recovery smoke test.
+- All HJC package tests.
+- `go vet ./...`.
+- `go build ./...`.
+
+The passing CI runs validate the tested commit and workflow only; they do not close the broader audit limitations above.
+
+## 7. Acceptance rule
+
+Mark Stage 3 complete only when the native `uhjc` denomination is wired into actual genesis/runtime state, staking and fees are proven to use `uhjc`, all configured issuance/reward paths are covered by appropriate cap/invariant tests, the custom-module and upgrade extension risks are addressed for the intended Stage 3 scope, policy decisions are explicitly approved or deliberately deferred, and the complete integration suite passes. Do not merge PR #1 until acceptance checks are complete and the user explicitly authorizes the merge.
