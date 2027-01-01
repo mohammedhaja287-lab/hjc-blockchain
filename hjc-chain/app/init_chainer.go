@@ -1,0 +1,54 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+
+	abci "github.com/cometbft/cometbft/abci/types"
+	"github.com/cosmos/cosmos-sdk/codec"
+	sdk "github.com/cosmos/cosmos-sdk/types"
+)
+
+// HJCGenesisModuleManager is the subset of module.Manager needed to initialize
+// module genesis. It keeps the HJC genesis guard independently testable.
+type HJCGenesisModuleManager interface {
+	GetVersionMap() map[string]uint64
+	InitGenesis(sdk.Context, codec.Codec, map[string]json.RawMessage) (*abci.ResponseInitChain, error)
+}
+
+// HJCUpgradeVersionKeeper stores the module consensus versions for upgrades.
+type HJCUpgradeVersionKeeper interface {
+	SetModuleVersionMap(sdk.Context, map[string]uint64) error
+}
+
+// NewHJCInitChainer builds the HJC InitChainer. It validates the bank genesis
+// supply before writing the module version map or allowing any module to
+// initialize. The full application constructor must install this function with
+// BaseApp.SetInitChainer.
+func NewHJCInitChainer(
+	appCodec codec.Codec,
+	modules HJCGenesisModuleManager,
+	upgradeKeeper HJCUpgradeVersionKeeper,
+) func(sdk.Context, *abci.RequestInitChain) (*abci.ResponseInitChain, error) {
+	return func(ctx sdk.Context, req *abci.RequestInitChain) (*abci.ResponseInitChain, error) {
+		if req == nil {
+			return nil, fmt.Errorf("HJC init chain request is required")
+		}
+		if modules == nil || upgradeKeeper == nil || appCodec == nil {
+			return nil, fmt.Errorf("HJC genesis initialization dependencies are required")
+		}
+
+		var genesisState map[string]json.RawMessage
+		if err := json.Unmarshal(req.AppStateBytes, &genesisState); err != nil {
+			return nil, fmt.Errorf("decode HJC application genesis: %w", err)
+		}
+		if err := ValidateAppGenesisState(genesisState); err != nil {
+			return nil, fmt.Errorf("HJC genesis validation failed: %w", err)
+		}
+
+		if err := upgradeKeeper.SetModuleVersionMap(ctx, modules.GetVersionMap()); err != nil {
+			return nil, fmt.Errorf("set HJC module version map: %w", err)
+		}
+		return modules.InitGenesis(ctx, appCodec, genesisState)
+	}
+}
