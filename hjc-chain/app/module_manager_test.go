@@ -15,27 +15,27 @@ func TestDefaultHJCModuleManagerOrder(t *testing.T) {
 	}{
 		{
 			name: "pre blockers",
-			got: order.PreBlockers,
+			got:  order.PreBlockers,
 			want: []string{"upgrade", "auth"},
 		},
 		{
 			name: "begin blockers",
-			got: order.BeginBlockers,
+			got:  order.BeginBlockers,
 			want: []string{"mint", "distribution", "slashing", "evidence", "staking", "genutil", "authz"},
 		},
 		{
 			name: "end blockers",
-			got: order.EndBlockers,
+			got:  order.EndBlockers,
 			want: []string{"bank", "gov", "staking", "genutil", "feegrant"},
 		},
 		{
 			name: "genesis",
-			got: order.InitGenesis,
+			got:  order.InitGenesis,
 			want: []string{"auth", "bank", "distribution", "staking", "slashing", "gov", "mint", "genutil", "evidence", "authz", "feegrant", "upgrade", "vesting", "consensus"},
 		},
 		{
 			name: "export",
-			got: order.ExportGenesis,
+			got:  order.ExportGenesis,
 			want: []string{"consensus", "auth", "bank", "distribution", "staking", "slashing", "gov", "mint", "genutil", "evidence", "authz", "feegrant", "upgrade", "vesting"},
 		},
 	}
