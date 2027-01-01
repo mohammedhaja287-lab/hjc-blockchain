@@ -110,9 +110,8 @@ func newApp(logger log.Logger, db dbm.DB, appOpts servertypes.AppOptions) server
 	if err != nil {
 		panic(err)
 	}
-	if err := hjc.LoadLatestVersion(); err != nil {
-		panic(err)
-	}
+	// The SDK start command owns store loading and InitChain sequencing.
+	// Loading here fails for a fresh home because no committed version exists yet.
 	return hjc
 }
 
