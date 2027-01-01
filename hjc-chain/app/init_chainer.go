@@ -1,24 +1,26 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 
 	abci "github.com/cometbft/cometbft/abci/types"
 	"github.com/cosmos/cosmos-sdk/codec"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	"github.com/cosmos/cosmos-sdk/types/module"
 )
 
 // HJCGenesisModuleManager is the subset of module.Manager needed to initialize
 // module genesis. It keeps the HJC genesis guard independently testable.
 type HJCGenesisModuleManager interface {
-	GetVersionMap() map[string]uint64
-	InitGenesis(sdk.Context, codec.Codec, map[string]json.RawMessage) (*abci.ResponseInitChain, error)
+	GetVersionMap() module.VersionMap
+	InitGenesis(sdk.Context, codec.JSONCodec, map[string]json.RawMessage) (*abci.ResponseInitChain, error)
 }
 
 // HJCUpgradeVersionKeeper stores the module consensus versions for upgrades.
 type HJCUpgradeVersionKeeper interface {
-	SetModuleVersionMap(sdk.Context, map[string]uint64) error
+	SetModuleVersionMap(context.Context, module.VersionMap) error
 }
 
 // NewHJCInitChainer builds the HJC InitChainer. It validates the bank genesis
