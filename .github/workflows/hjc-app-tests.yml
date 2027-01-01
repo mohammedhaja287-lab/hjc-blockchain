@@ -56,11 +56,21 @@ jobs:
           "$hjcd" genesis gentx validator 1000000uhjc --chain-id hjc-local-1 --keyring-backend test --home "$node_home"
           "$hjcd" genesis collect-gentxs --home "$node_home"
           test -s "$node_home/config/genesis.json"
-          jq -e '.chain_id == "hjc-local-1" and (.app_state.bank != null) and (.app_state.genutil.gen_txs | length > 0)' "$node_home/config/genesis.json" >/dev/null
+          gentx_count="$(jq -r '.app_state.genutil.gen_txs | length' "$node_home/config/genesis.json")"
+          echo "Collected genesis transactions: $gentx_count"
+          jq -e '.chain_id == "hjc-local-1" and (.app_state.bank != null)' "$node_home/config/genesis.json" >/dev/null
+          test "$gentx_count" -gt 0
 
           start_daemon() {
+            echo "Starting HJC daemon..."
             "$hjcd" start --home "$node_home" --minimum-gas-prices 0uhjc >"$node_home/start.log" 2>&1 &
             daemon_pid=$!
+            sleep 2
+            if ! kill -0 "$daemon_pid" 2>/dev/null; then
+              cat "$node_home/start.log"
+              echo "HJC daemon exited during startup"
+              return 1
+            fi
           }
           wait_for_height() {
             local minimum_height="$1"
