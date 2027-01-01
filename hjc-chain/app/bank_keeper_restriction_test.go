@@ -4,11 +4,12 @@ import (
 	"testing"
 
 	"cosmossdk.io/log/v2"
+	sdkmath "cosmossdk.io/math"
 	"github.com/cosmos/cosmos-sdk/codec/address"
 	"github.com/cosmos/cosmos-sdk/runtime"
+	"github.com/cosmos/cosmos-sdk/testutil"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
-	"github.com/cosmos/cosmos-sdk/testutil"
 	moduletestutil "github.com/cosmos/cosmos-sdk/types/module/testutil"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	bankkeeper "github.com/cosmos/cosmos-sdk/x/bank/keeper"
@@ -55,7 +56,7 @@ func TestRestrictedBankKeeperEnforcesHJCSupplyCap(t *testing.T) {
 	if err := bankKeeper.MintCoins(ctx, minttypes.ModuleName, sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, 1))); err != nil {
 		t.Fatalf("mint to the exact HJC maximum should succeed: %v", err)
 	}
-	if got := bankKeeper.GetSupply(ctx, BaseDenom).Amount; !got.Equal(sdk.NewInt64(MaxSupplyBaseUnits)) {
+	if got := bankKeeper.GetSupply(ctx, BaseDenom).Amount; !got.Equal(sdkmath.NewInt(MaxSupplyBaseUnits)) {
 		t.Fatalf("supply after exact-cap mint = %s, want %d", got, MaxSupplyBaseUnits)
 	}
 
