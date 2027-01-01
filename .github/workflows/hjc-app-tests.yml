@@ -55,6 +55,8 @@ jobs:
 
           go build -o "$RUNNER_TEMP/hjcd" ./cmd/hjcd
           hjcd="$RUNNER_TEMP/hjcd"
+          "$hjcd" query bank --help >/dev/null
+          "$hjcd" query staking --help >/dev/null
           "$hjcd" init hjc-ci-smoke --chain-id hjc-local-1 --default-denom uhjc --home "$node_home"
           "$hjcd" keys add validator --keyring-backend test --home "$node_home"
           "$hjcd" genesis add-genesis-account validator 1000000000uhjc --keyring-backend test --home "$node_home"
@@ -127,15 +129,34 @@ jobs:
             curl --fail --silent "http://127.0.0.1:26657/commit?height=$height" |
               jq -er '.result.signed_header.header.app_hash'
           }
+          query_json() {
+            local label="$1"
+            shift
+            local output="$node_home/query-$label.json"
+            local errors="$node_home/query-$label.stderr"
+            if ! "$hjcd" query "$@" --home "$node_home" --node tcp://127.0.0.1:26657 --output json >"$output" 2>"$errors"; then
+              echo "Query failed: $label"
+              cat "$errors" >&2
+              return 1
+            fi
+            if [[ ! -s "$output" ]]; then
+              echo "Query returned empty output: $label" >&2
+              cat "$errors" >&2
+              return 1
+            fi
+            if ! jq -e . "$output" >/dev/null; then
+              echo "Query returned invalid JSON: $label" >&2
+              cat "$output" >&2
+              return 1
+            fi
+            jq -S '.' "$output"
+          }
           state_snapshot() {
             local height="$1"
             local address="$2"
-            "$hjcd" query bank balances "$address" --height "$height" --home "$node_home" --node tcp://127.0.0.1:26657 --output json |
-              jq -S '.'
-            "$hjcd" query bank total --denom uhjc --height "$height" --home "$node_home" --node tcp://127.0.0.1:26657 --output json |
-              jq -S '.'
-            "$hjcd" query staking validators --height "$height" --home "$node_home" --node tcp://127.0.0.1:26657 --output json |
-              jq -S '.'
+            query_json balances bank balances "$address" --height "$height"
+            query_json supply bank total --denom uhjc --height "$height"
+            query_json validators staking validators --height "$height"
           }
 
           start_daemon
