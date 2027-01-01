@@ -49,7 +49,9 @@ func TestHJCInitChainerRejectsOverSupplyBeforeModuleInitialization(t *testing.T)
 	if err != nil {
 		t.Fatalf("marshal bank genesis: %v", err)
 	}
-	appState, err := json.Marshal(map[string]json.RawMessage{banktypes.ModuleName: rawBankGenesis})
+	genesisState := defaultHJCGenesisState(t)
+	genesisState[banktypes.ModuleName] = rawBankGenesis
+	appState, err := json.Marshal(genesisState)
 	if err != nil {
 		t.Fatalf("marshal app genesis: %v", err)
 	}
@@ -82,7 +84,9 @@ func TestHJCInitChainerInitializesModulesAfterValidGenesis(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal default bank genesis: %v", err)
 	}
-	appState, err := json.Marshal(map[string]json.RawMessage{banktypes.ModuleName: rawBankGenesis})
+	genesisState := defaultHJCGenesisState(t)
+	genesisState[banktypes.ModuleName] = rawBankGenesis
+	appState, err := json.Marshal(genesisState)
 	if err != nil {
 		t.Fatalf("marshal app genesis: %v", err)
 	}
