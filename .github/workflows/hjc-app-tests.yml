@@ -31,6 +31,8 @@ jobs:
           cache-dependency-path: hjc-chain/go.mod
       - name: Check formatting
         run: |
-          test -z "$(gofmt -l app)"
+          files="$(gofmt -l app)"
+          printf "Files requiring gofmt:\n%s\n" "$files"
+          test -z "$files"
       - name: Test HJC app foundation
         run: go test -count=1 ./app
