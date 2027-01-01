@@ -135,11 +135,7 @@ func TestHJCInitChainerRejectsWrongStakingAndMintDenomsBeforeModuleInitializatio
 			mutate: func(t *testing.T, state map[string]json.RawMessage) {
 				genesis := stakingtypes.DefaultGenesisState()
 				genesis.Params.BondDenom = "stake"
-				raw, err := json.Marshal(genesis)
-				if err != nil {
-					t.Fatalf("marshal staking genesis: %v", err)
-				}
-				state[stakingtypes.ModuleName] = raw
+				state[stakingtypes.ModuleName] = marshalTestStakingGenesis(t, genesis)
 			},
 		},
 		{
