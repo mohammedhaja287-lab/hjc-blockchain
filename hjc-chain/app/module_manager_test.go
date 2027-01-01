@@ -2,6 +2,7 @@ package app
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -65,5 +66,38 @@ func TestNewHJCModuleManagerRejectsEmptyModuleSet(t *testing.T) {
 	}
 	if manager != nil {
 		t.Fatal("manager must be nil when construction fails")
+	}
+}
+
+func TestValidateHJCModuleNamesAcceptsExactReviewedSet(t *testing.T) {
+	names := append([]string(nil), requiredHJCModules...)
+	if err := validateHJCModuleNames(names); err != nil {
+		t.Fatalf("expected reviewed HJC module set to pass: %v", err)
+	}
+}
+
+func TestValidateHJCModuleNamesRejectsUnreviewedModule(t *testing.T) {
+	names := append([]string(nil), requiredHJCModules...)
+	names = append(names, "custom-supply-module")
+
+	err := validateHJCModuleNames(names)
+	if err == nil {
+		t.Fatal("expected unreviewed custom module to be rejected")
+	}
+	if !strings.Contains(err.Error(), "unapproved HJC SDK module") {
+		t.Fatalf("unexpected error for unreviewed module: %v", err)
+	}
+}
+
+func TestValidateHJCModuleNamesRejectsDuplicateModule(t *testing.T) {
+	names := append([]string(nil), requiredHJCModules...)
+	names = append(names, requiredHJCModules[0])
+
+	err := validateHJCModuleNames(names)
+	if err == nil {
+		t.Fatal("expected duplicate module to be rejected")
+	}
+	if !strings.Contains(err.Error(), "duplicate HJC SDK module") {
+		t.Fatalf("unexpected error for duplicate module: %v", err)
 	}
 }
