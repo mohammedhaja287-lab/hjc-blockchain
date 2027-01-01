@@ -42,6 +42,37 @@ jobs:
           go run ./cmd/hjcd init hjc-ci-smoke --chain-id hjc-local-1 --home "$node_home"
           test -s "$node_home/config/genesis.json"
           jq -e '.chain_id == "hjc-local-1" and (.app_state.bank != null)' "$node_home/config/genesis.json" >/dev/null
+      - name: Smoke-test hjcd daemon startup and RPC
+        run: |
+          set -euo pipefail
+          node_home="$(mktemp -d)"
+          daemon_pid=""
+          cleanup() {
+            if [[ -n "$daemon_pid" ]] && kill -0 "$daemon_pid" 2>/dev/null; then
+              kill "$daemon_pid" 2>/dev/null || true
+              wait "$daemon_pid" 2>/dev/null || true
+            fi
+            rm -rf "$node_home"
+          }
+          trap cleanup EXIT
+          go build -o "$RUNNER_TEMP/hjcd" ./cmd/hjcd
+          "$RUNNER_TEMP/hjcd" init hjc-ci-start --chain-id hjc-local-1 --home "$node_home"
+          "$RUNNER_TEMP/hjcd" start --home "$node_home" --minimum-gas-prices 0uhjc >"$node_home/start.log" 2>&1 &
+          daemon_pid=$!
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:26657/status >"$node_home/status.json"; then
+              jq -e '.result.node_info.network == "hjc-local-1"' "$node_home/status.json" >/dev/null
+              exit 0
+            fi
+            if ! kill -0 "$daemon_pid" 2>/dev/null; then
+              cat "$node_home/start.log"
+              exit 1
+            fi
+            sleep 1
+          done
+          cat "$node_home/start.log"
+          echo "HJC daemon did not expose the expected RPC status endpoint"
+          exit 1
       - name: Test all HJC packages
         run: go test -count=1 ./...
       - name: Vet all HJC packages
