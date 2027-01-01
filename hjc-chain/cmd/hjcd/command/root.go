@@ -2,6 +2,8 @@ package hjcd
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"os"
 
 	"cosmossdk.io/client/v2/helpers"
@@ -110,8 +112,16 @@ func newApp(logger log.Logger, db dbm.DB, appOpts servertypes.AppOptions) server
 	if err != nil {
 		panic(err)
 	}
-	// The SDK start command owns store loading and InitChain sequencing.
-	// Loading here fails for a fresh home because no committed version exists yet.
+	// Existing nodes must load their committed state. A brand-new node has
+	// no store version yet, so initialize the mounted stores without loading.
+	if err := hjc.LoadLatestVersion(); err != nil {
+		if !strings.Contains(err.Error(), "version does not exist") {
+			panic(fmt.Errorf("load HJC application state: %w", err))
+		}
+		if initErr := hjc.Init(); initErr != nil {
+			panic(fmt.Errorf("initialize fresh HJC application state: %w", initErr))
+		}
+	}
 	return hjc
 }
 
