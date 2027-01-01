@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/cosmos/cosmos-sdk/types/module"
+	genutilmodule "github.com/cosmos/cosmos-sdk/x/genutil"
 )
 
 // impersonatingHJCModule deliberately claims an approved SDK module name
@@ -32,5 +33,12 @@ func TestValidateHJCModuleImplementationRejectsUnknownName(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "unapproved HJC SDK module") {
 		t.Fatalf("unexpected error for unapproved module: %v", err)
+	}
+}
+
+func TestValidateHJCModuleImplementationAcceptsReviewedGenutilWrapper(t *testing.T) {
+	genutil := module.NewGenesisOnlyAppModule(genutilmodule.AppModule{})
+	if err := validateHJCModuleImplementation("genutil", genutil); err != nil {
+		t.Fatalf("expected the reviewed SDK genutil wrapper to pass: %v", err)
 	}
 }
