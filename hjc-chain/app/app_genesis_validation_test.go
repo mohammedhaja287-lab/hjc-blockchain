@@ -85,7 +85,7 @@ func TestValidateAppGenesisStateRejectsMissingBankGenesis(t *testing.T) {
 func TestValidateAppGenesisStateRejectsMalformedBankGenesis(t *testing.T) {
 	state := defaultHJCGenesisState(t)
 	state[banktypes.ModuleName] = json.RawMessage(`{"balances":`)
-	err := ValidateAppGenesisState(state)
+	err := ValidateAppGenesisState(state, testAppJSONCodec())
 	if err == nil || !strings.Contains(err.Error(), "decode bank module genesis") {
 		t.Fatalf("expected bank genesis decode error, got %v", err)
 	}
@@ -94,7 +94,7 @@ func TestValidateAppGenesisStateRejectsMalformedBankGenesis(t *testing.T) {
 func TestValidateAppGenesisStateRejectsMissingStakingGenesis(t *testing.T) {
 	state := defaultHJCGenesisState(t)
 	delete(state, stakingtypes.ModuleName)
-	err := ValidateAppGenesisState(state)
+	err := ValidateAppGenesisState(state, testAppJSONCodec())
 	if err == nil || !strings.Contains(err.Error(), "missing staking module genesis state") {
 		t.Fatalf("expected missing staking genesis rejection, got %v", err)
 	}
@@ -103,7 +103,7 @@ func TestValidateAppGenesisStateRejectsMissingStakingGenesis(t *testing.T) {
 func TestValidateAppGenesisStateRejectsMissingMintGenesis(t *testing.T) {
 	state := defaultHJCGenesisState(t)
 	delete(state, minttypes.ModuleName)
-	err := ValidateAppGenesisState(state)
+	err := ValidateAppGenesisState(state, testAppJSONCodec())
 	if err == nil || !strings.Contains(err.Error(), "missing mint module genesis state") {
 		t.Fatalf("expected missing mint genesis rejection, got %v", err)
 	}
