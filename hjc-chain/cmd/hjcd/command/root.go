@@ -115,12 +115,16 @@ func newApp(logger log.Logger, db dbm.DB, appOpts servertypes.AppOptions) server
 	// Existing nodes must load their committed state. A brand-new node has
 	// no store version yet, so initialize the mounted stores without loading.
 	if err := hjc.LoadLatestVersion(); err != nil {
+		logger.Info("HJC application store load failed", "error", err, "home", home)
 		if !strings.Contains(err.Error(), "version does not exist") {
 			panic(fmt.Errorf("load HJC application state: %w", err))
 		}
 		if initErr := hjc.Init(); initErr != nil {
 			panic(fmt.Errorf("initialize fresh HJC application state: %w", initErr))
 		}
+		logger.Info("Initialized fresh HJC application store", "height", hjc.LastBlockHeight(), "app_hash", fmt.Sprintf("%X", hjc.LastCommitID().Hash))
+	} else {
+		logger.Info("Loaded existing HJC application store", "height", hjc.LastBlockHeight(), "app_hash", fmt.Sprintf("%X", hjc.LastCommitID().Hash))
 	}
 	return hjc
 }
