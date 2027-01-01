@@ -97,8 +97,24 @@ func NewRootCmd() *cobra.Command {
 		server.StartCmdOptions{
 			DBOpener: func(rootDir string, backendType dbm.BackendType) (dbm.DB, error) {
 				dataDir := filepath.Join(rootDir, "data")
+				db, err := dbm.NewDB("application", backendType, dataDir)
+				if err != nil {
+					return nil, err
+				}
 				fmt.Fprintf(os.Stderr, "HJC_DB_OPEN root=%q data=%q backend=%q\\n", rootDir, dataDir, backendType)
-				return dbm.NewDB("application", backendType, dataDir)
+				iterator, err := db.Iterator(nil, nil)
+				if err != nil {
+					_ = db.Close()
+					return nil, fmt.Errorf("inspect HJC application database keys: %w", err)
+				}
+				for ; iterator.Valid(); iterator.Next() {
+					fmt.Fprintf(os.Stderr, "HJC_DB_KEY key=%q value=%X\\n", iterator.Key(), iterator.Value())
+				}
+				if err := iterator.Close(); err != nil {
+					_ = db.Close()
+					return nil, fmt.Errorf("close HJC application database key iterator: %w", err)
+				}
+				return db, nil
 			},
 		},
 	)
