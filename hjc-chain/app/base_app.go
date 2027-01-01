@@ -71,5 +71,9 @@ func newHJCBaseAppWithEncoding(
 		return nil, EncodingConfig{}, nil, fmt.Errorf("register HJC streaming services: %w", err)
 	}
 
+	// Mount every persistent module KV store before the BaseApp is returned.
+	// blockexec.Apply configures transaction execution; it does not mount stores.
+	baseApp.MountKVStores(keys)
+
 	return baseApp, encoding, keys, nil
 }
