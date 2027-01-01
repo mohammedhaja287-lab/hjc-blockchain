@@ -52,6 +52,10 @@ func newHJCBaseAppWithEncoding(
 	// restart-tested migration procedure. This avoids changing store layout
 	// during initial validator startup.
 	baseAppOptions = append(baseAppOptions, baseapp.SetIAVLDisableFastNode(true))
+	// IAVL uses present zero-length values to represent empty roots. Repair
+	// GoLevelDB's empty-value Has/Get semantics before the multistore wraps it
+	// in per-store prefix databases.
+	db = withIAVLCompatibleDB(db)
 	baseApp := baseapp.NewBaseApp(
 		ChainName,
 		logger,
