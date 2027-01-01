@@ -16,6 +16,9 @@ type goLevelDBPresenceCompat struct {
 }
 
 func (db goLevelDBPresenceCompat) Has(key []byte) (bool, error) {
+	if len(key) == 0 {
+		return db.DB.Has(key)
+	}
 	return db.nativeHas(key)
 }
 
