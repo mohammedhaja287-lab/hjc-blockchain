@@ -62,9 +62,12 @@ func TestHJCUnbondingPreservesSupply(t *testing.T) {
 		1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
 		11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
 	})
+	valCodec := address.NewBech32Codec(AddressPrefix + "valoper")
+	valOperator, err := valCodec.BytesToString(valAddr)
+	require.NoError(t, err)
 	pubKeys := simtestutil.CreateTestPubKeys(1)
 	validator, err := stakingtypes.NewValidator(
-		address.NewBech32Codec(AddressPrefix+"valoper").BytesToString(valAddr),
+		valOperator,
 		pubKeys[0],
 		stakingtypes.Description{Moniker: "hjc-unbonding-test"},
 	)
