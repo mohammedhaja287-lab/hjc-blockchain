@@ -157,6 +157,11 @@ func ConfigureHJCModuleManager(manager *module.Manager, configurator module.Conf
 	if configurator == nil {
 		return fmt.Errorf("HJC module configurator is required")
 	}
+	for _, name := range requiredHJCModules {
+		if _, ok := manager.Modules[name]; !ok {
+			return fmt.Errorf("HJC module manager is incomplete; missing module %q", name)
+		}
+	}
 
 	if err := manager.RegisterServices(configurator); err != nil {
 		return fmt.Errorf("register HJC module services: %w", err)
