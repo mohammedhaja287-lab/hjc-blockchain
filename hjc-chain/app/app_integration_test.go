@@ -9,8 +9,6 @@ import (
 )
 
 func TestNewHJCAppConstructsCompleteApplication(t *testing.T) {
-	ConfigureSDKAddressPrefixes()
-
 	opts := viper.New()
 	opts.Set("home", t.TempDir())
 
