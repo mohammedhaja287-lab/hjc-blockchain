@@ -1,0 +1,41 @@
+package app
+
+import (
+	"context"
+	"fmt"
+
+	sdk "github.com/cosmos/cosmos-sdk/types"
+	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
+)
+
+// HJCMintingRestriction returns a bank-module mint restriction that prevents
+// the aggregate uhjc supply from exceeding the HJC maximum. The application
+// must install this restriction on its BankKeeper; defining it alone does not
+// activate consensus enforcement.
+func HJCMintingRestriction(
+	currentSupply func(context.Context, string) sdk.Coin,
+) banktypes.MintingRestrictionFn {
+	return func(ctx context.Context, coins sdk.Coins) error {
+		if !coins.IsValid() {
+			return fmt.Errorf("invalid mint amount: %s", coins)
+		}
+		if currentSupply == nil {
+			return fmt.Errorf("HJC mint restriction has no supply reader")
+		}
+
+		for _, coin := range coins {
+			if coin.Denom != BaseDenom {
+				continue
+			}
+			nextSupply := currentSupply(ctx, BaseDenom).Amount.Add(coin.Amount)
+			maxSupply := sdk.NewInt(MaxSupplyBaseUnits)
+			if nextSupply.GT(maxSupply) {
+				return fmt.Errorf(
+					"mint would exceed HJC maximum supply: current %s uhjc, mint %s uhjc, maximum %s uhjc",
+					currentSupply(ctx, BaseDenom).Amount, coin.Amount, maxSupply,
+				)
+			}
+		}
+		return nil
+	}
+}
