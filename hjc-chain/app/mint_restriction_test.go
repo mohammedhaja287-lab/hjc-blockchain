@@ -11,11 +11,11 @@ import (
 func TestHJCMintingRestriction(t *testing.T) {
 	ctx := context.Background()
 	tests := []struct {
-		name       string
-		current    int64
-		mint       int64
-		denom      string
-		wantErr    bool
+		name    string
+		current int64
+		mint    int64
+		denom   string
+		wantErr bool
 	}{
 		{name: "below cap", current: 100, mint: 50, denom: BaseDenom},
 		{name: "exactly cap", current: MaxSupplyBaseUnits - 1, mint: 1, denom: BaseDenom},
