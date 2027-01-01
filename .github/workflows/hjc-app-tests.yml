@@ -92,7 +92,7 @@ jobs:
               fi
               sleep 1
             done
-            cat "$node_home/start.log"
+            cat "$node_home/start-$start_number.log"
             echo "HJC daemon did not reach block height $minimum_height"
             return 1
           }
