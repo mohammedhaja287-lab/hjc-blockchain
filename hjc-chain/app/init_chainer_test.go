@@ -16,14 +16,16 @@ import (
 
 type initTestModuleManager struct {
 	initCalled bool
+	genesisState map[string]json.RawMessage
 }
 
 func (m *initTestModuleManager) GetVersionMap() module.VersionMap {
 	return map[string]uint64{"auth": 1}
 }
 
-func (m *initTestModuleManager) InitGenesis(_ sdk.Context, _ codec.JSONCodec, _ map[string]json.RawMessage) (*abci.ResponseInitChain, error) {
+func (m *initTestModuleManager) InitGenesis(_ sdk.Context, _ codec.JSONCodec, genesisState map[string]json.RawMessage) (*abci.ResponseInitChain, error) {
 	m.initCalled = true
+	m.genesisState = genesisState
 	return &abci.ResponseInitChain{}, nil
 }
 
@@ -97,5 +99,18 @@ func TestHJCInitChainerInitializesModulesAfterValidGenesis(t *testing.T) {
 	}
 	if !modules.initCalled {
 		t.Fatal("module genesis was not executed for valid genesis")
+	}
+
+	var initializedBankGenesis banktypes.GenesisState
+	if err := json.Unmarshal(modules.genesisState[banktypes.ModuleName], &initializedBankGenesis); err != nil {
+		t.Fatalf("decode initialized bank genesis: %v", err)
+	}
+	if len(initializedBankGenesis.DenomMetadata) != 1 {
+		t.Fatalf("got %d bank denomination metadata entries, want exactly one HJC entry", len(initializedBankGenesis.DenomMetadata))
+	}
+	if initializedBankGenesis.DenomMetadata[0].Base != BaseDenom ||
+		initializedBankGenesis.DenomMetadata[0].Display != DisplayDenom ||
+		initializedBankGenesis.DenomMetadata[0].DenomUnits[1].Exponent != DisplayDenomExponent {
+		t.Fatalf("unexpected HJC denomination metadata in InitGenesis: %+v", initializedBankGenesis.DenomMetadata[0])
 	}
 }
