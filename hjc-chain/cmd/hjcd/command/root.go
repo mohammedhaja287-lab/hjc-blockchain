@@ -59,8 +59,8 @@ func NewRootCmd() *cobra.Command {
 		WithViper("hjcd")
 
 	rootCmd := &cobra.Command{
-		Use: "hjcd",
-		Short: "HJC blockchain daemon",
+		Use:               "hjcd",
+		Short:             "HJC blockchain daemon",
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			cmd.SetOut(cmd.OutOrStdout())
 			cmd.SetErr(cmd.ErrOrStderr())
