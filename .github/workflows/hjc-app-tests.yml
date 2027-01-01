@@ -58,7 +58,9 @@ jobs:
           hjcd="$RUNNER_TEMP/hjcd"
           "$hjcd" query bank --help >/dev/null
           "$hjcd" query staking --help >/dev/null
-          "$hjcd" init hjc-ci-smoke --chain-id hjc-local-1 --default-denom uhjc --home "$node_home"
+          "$hjcd" init hjc-ci-smoke --chain-id hjc-local-1 --home "$node_home"
+          jq -e '.app_state.staking.params.bond_denom == "uhjc" and .app_state.mint.params.mint_denom == "uhjc"' "$node_home/config/genesis.json" >/dev/null
+          echo "PASS: hjcd init defaults staking and mint denominations to uhjc without an explicit flag"
           "$hjcd" keys add validator --keyring-backend test --home "$node_home"
           "$hjcd" keys add recipient --keyring-backend test --home "$node_home"
           "$hjcd" genesis add-genesis-account validator 1000000000uhjc --keyring-backend test --home "$node_home"
