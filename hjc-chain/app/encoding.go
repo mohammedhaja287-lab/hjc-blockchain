@@ -19,9 +19,9 @@ import (
 // the HJC application, its CLI, and tests.
 type EncodingConfig struct {
 	InterfaceRegistry codectypes.InterfaceRegistry
-	Codec              codec.Codec
-	LegacyAmino        *codec.LegacyAmino
-	TxConfig           client.TxConfig
+	Codec             codec.Codec
+	LegacyAmino       *codec.LegacyAmino
+	TxConfig          client.TxConfig
 }
 
 // MakeEncodingConfig builds the SDK encoding stack using HJC's configured
