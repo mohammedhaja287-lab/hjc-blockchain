@@ -25,6 +25,15 @@ func marshalTestStakingGenesis(t *testing.T, genesis *stakingtypes.GenesisState)
 	return raw
 }
 
+func marshalTestMintGenesis(t *testing.T, genesis *minttypes.GenesisState) json.RawMessage {
+	t.Helper()
+	raw, err := testAppJSONCodec().MarshalJSON(genesis)
+	if err != nil {
+		t.Fatalf("marshal mint genesis: %v", err)
+	}
+	return raw
+}
+
 func defaultHJCGenesisState(t *testing.T) map[string]json.RawMessage {
 	t.Helper()
 	bankGenesis := banktypes.DefaultGenesisState()
@@ -33,16 +42,14 @@ func defaultHJCGenesisState(t *testing.T) map[string]json.RawMessage {
 	mintGenesis := minttypes.DefaultGenesisState()
 	mintGenesis.Params.MintDenom = BaseDenom
 	state := map[string]json.RawMessage{}
-	for name, value := range map[string]any{
-		banktypes.ModuleName: bankGenesis,
-		minttypes.ModuleName: mintGenesis,
-	} {
+	for name, value := range map[string]any{banktypes.ModuleName: bankGenesis} {
 		raw, err := json.Marshal(value)
 		if err != nil {
 			t.Fatalf("marshal %s genesis: %v", name, err)
 		}
 		state[name] = raw
 	}
+	state[minttypes.ModuleName] = marshalTestMintGenesis(t, mintGenesis)
 	state[stakingtypes.ModuleName] = marshalTestStakingGenesis(t, stakingGenesis)
 	return state
 }
@@ -68,7 +75,7 @@ func TestValidateAppGenesisStateRejectsWrongMintDenom(t *testing.T) {
 	state := defaultHJCGenesisState(t)
 	genesis := minttypes.DefaultGenesisState()
 	genesis.Params.MintDenom = "stake"
-	state[minttypes.ModuleName], _ = json.Marshal(genesis)
+	state[minttypes.ModuleName] = marshalTestMintGenesis(t, genesis)
 	err := ValidateAppGenesisState(state, testAppJSONCodec())
 	if err == nil || !strings.Contains(err.Error(), "mint denomination") {
 		t.Fatalf("expected wrong mint denomination rejection, got %v", err)
