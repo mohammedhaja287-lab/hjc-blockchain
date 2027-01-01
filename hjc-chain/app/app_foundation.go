@@ -27,10 +27,9 @@ import (
 	upgradekeeper "github.com/cosmos/cosmos-sdk/x/upgrade/keeper"
 )
 
-// HJCApp is the current, deliberately partial application foundation. It owns
-// one BaseApp, its encoding configuration and store keys, and the shared core
-// account/bank and consensus-parameter keepers. It is not launch-ready until
-// the remaining SDK modules, lifecycle handlers, services, and daemon are wired.
+// HJCApp is the complete in-process HJC SDK application. It owns one BaseApp,
+// shared encoding and store keys, core and module keepers, the module manager,
+// service configurator, and installed lifecycle handlers.
 type HJCApp struct {
 	*baseapp.BaseApp
 	Encoding              EncodingConfig
