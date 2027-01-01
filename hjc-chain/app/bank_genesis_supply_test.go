@@ -22,7 +22,7 @@ func TestValidateBankGenesisSupply(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			genesis := banktypes.DefaultGenesisState()
 			genesis.Balances = []banktypes.Balance{{
-				Address: "genesis-account",
+				Address: sdk.AccAddress(make([]byte, 20)).String(),
 				Coins:   sdk.NewCoins(tt.balance),
 			}}
 			genesis.Supply = sdk.NewCoins(tt.balance)
@@ -37,7 +37,7 @@ func TestValidateBankGenesisSupply(t *testing.T) {
 func TestValidateBankGenesisSupplyRejectsInconsistentSupply(t *testing.T) {
 	genesis := banktypes.DefaultGenesisState()
 	genesis.Balances = []banktypes.Balance{{
-		Address: "genesis-account",
+		Address: sdk.AccAddress(make([]byte, 20)).String(),
 		Coins:   sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, 100)),
 	}}
 	genesis.Supply = sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, 101))
