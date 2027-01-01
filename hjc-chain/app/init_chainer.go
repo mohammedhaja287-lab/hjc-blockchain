@@ -34,7 +34,7 @@ func NewHJCInitChainer(
 		if req == nil {
 			return nil, fmt.Errorf("HJC init chain request is required")
 		}
-		if modules == nil || upgradeKeeper == nil || appCodec == nil {
+		if modules == nil || upgradeKeeper == nil {
 			return nil, fmt.Errorf("HJC genesis initialization dependencies are required")
 		}
 
@@ -46,6 +46,9 @@ func NewHJCInitChainer(
 			return nil, fmt.Errorf("HJC genesis validation failed: %w", err)
 		}
 
+		if appCodec == nil {
+			return nil, fmt.Errorf("HJC application codec is required")
+		}
 		if err := upgradeKeeper.SetModuleVersionMap(ctx, modules.GetVersionMap()); err != nil {
 			return nil, fmt.Errorf("set HJC module version map: %w", err)
 		}
