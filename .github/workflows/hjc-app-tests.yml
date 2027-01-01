@@ -32,6 +32,7 @@ jobs:
         run: |
           files="$(gofmt -l .)"
           printf "Files requiring gofmt:\n%s\n" "$files"
+          if [[ -n "$files" ]]; then gofmt -d $files; fi
           test -z "$files"
       - name: Resolve Go dependencies and test IAVL recovery
         run: |
