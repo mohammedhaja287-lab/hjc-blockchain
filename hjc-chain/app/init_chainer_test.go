@@ -15,7 +15,7 @@ import (
 )
 
 type initTestModuleManager struct {
-	initCalled bool
+	initCalled  bool
 	genesisState map[string]json.RawMessage
 }
 
