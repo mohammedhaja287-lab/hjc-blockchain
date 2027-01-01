@@ -55,3 +55,7 @@ These checks establish compilation and the current automated test suite only. Th
 7. Run the full CI workflow on the final Stage 2 commit and retain the successful run link.
 
 Until all seven items are demonstrated, Stage 2 remains open.
+
+## Latest CI evidence (2027-01-01)
+
+GitHub Actions run [#118](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53149934319) passed on commit `6d319e625e235f449e6cacff7e7e426919135c8c`. The completed job reports success for formatting, dependency resolution, `go test -count=1 ./...`, `go vet ./...`, and `go build ./...`. This green automated CI result does not close the runtime evidence items listed above.
