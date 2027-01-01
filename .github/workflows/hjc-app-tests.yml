@@ -34,6 +34,14 @@ jobs:
           test -z "$files"
       - name: Resolve Go dependencies
         run: go mod tidy
+      - name: Smoke-test hjcd init and generated genesis
+        run: |
+          set -euo pipefail
+          node_home="$(mktemp -d)"
+          trap 'rm -rf "$node_home"' EXIT
+          go run ./cmd/hjcd init hjc-ci-smoke --chain-id hjc-local-1 --home "$node_home"
+          test -s "$node_home/config/genesis.json"
+          jq -e '.chain_id == "hjc-local-1" and (.app_state.bank != null)' "$node_home/config/genesis.json" >/dev/null
       - name: Test all HJC packages
         run: go test -count=1 ./...
       - name: Vet all HJC packages
