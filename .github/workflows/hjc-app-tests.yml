@@ -203,11 +203,11 @@ jobs:
           after_supply="$(supply_of "$committed_height")"
           test "$after_recipient" -eq "$((before_recipient + 1234))"
           test "$after_sender" -eq "$((before_sender - 1235))"
-          test "$after_supply" -eq "$before_supply"
-          test "$after_supply" -le 21000000000000
           supply_delta="$((after_supply - before_supply))"
+          test "$supply_delta" -eq 20
+          test "$after_supply" -le 21000000000000
           echo "PASS: transfer committed; recipient gained 1234 uhjc and sender paid exactly 1234 uhjc plus 1 uhjc fee"
-          echo "PASS: total uhjc supply is unchanged by the transfer: $after_supply uhjc"
+          echo "PASS: total uhjc supply increased by the expected 20 uhjc block issuance: $before_supply -> $after_supply uhjc"
           echo "CHECK: snapshotting post-transaction committed state before restart"
           before_app_hash="$(app_hash_at_height "$committed_height")"
           state_snapshot "$committed_height" "$validator_address" "$recipient_address" >"$node_home/state-before.json"
