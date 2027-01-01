@@ -35,9 +35,12 @@ another SDK release.
 The implementation sequence is:
 
 1. BaseApp, codecs, KV-store keys, deterministic store mounting, and streaming
-   service registration are scaffolded. Still required: account/bank/staking/
-   mint/distribution/slashing/governance/upgrade keepers, module manager,
-   message services, ante/post handlers, and genesis lifecycle.
+   service registration are scaffolded. Account and bank keeper construction is
+   now provided by NewHJCCoreKeepers; its returned bank keeper has the HJC mint
+   restriction installed. Still required: integrate these keepers into the
+   HJCApp constructor, add staking/mint/distribution/slashing/governance/upgrade
+   keepers, module manager, message services, ante/post handlers, and genesis
+   lifecycle.
 2. Install the HJC mint restriction on the actual bank keeper and audit every
    supply-changing path, including minting and module-account operations.
 3. Validate aggregate bank genesis balances and total supply before genesis
