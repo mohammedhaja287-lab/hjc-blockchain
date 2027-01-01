@@ -12,19 +12,21 @@ import (
 	"github.com/cosmos/cosmos-sdk/version"
 )
 
-// NewHJCBaseApp creates the HJC BaseApp and mounts its persistent KV stores.
-// Use NewHJCAppFoundation when the application also needs its core keepers.
+// NewHJCBaseApp creates only the HJC BaseApp and mounts its persistent KV
+// stores. Use NewHJCAppFoundation when account and bank keepers are required.
 func NewHJCBaseApp(
 	logger log.Logger,
 	db dbm.DB,
 	appOpts types.AppOptions,
 	baseAppOptions ...func(*baseapp.BaseApp),
 ) (*baseapp.BaseApp, error) {
-	app, err := NewHJCAppFoundation(logger, db, appOpts, baseAppOptions...)
+	baseApp, _, _, err := newHJCBaseAppWithEncoding(
+		logger, db, appOpts, baseAppOptions...,
+	)
 	if err != nil {
 		return nil, err
 	}
-	return app.BaseApp, nil
+	return baseApp, nil
 }
 
 // newHJCBaseAppWithEncoding builds the BaseApp and returns the shared encoding
