@@ -66,11 +66,7 @@ jobs:
             start_number=$((start_number + 1))
             local log_file="$node_home/start-$start_number.log"
             echo "Starting HJC daemon (run $start_number)..."
-            if (( start_number == 2 )); then
-              "$hjcd" start --home "$node_home" --minimum-gas-prices 0uhjc --log_level debug >"$log_file" 2>&1 &
-            else
-              "$hjcd" start --home "$node_home" --minimum-gas-prices 0uhjc >"$log_file" 2>&1 &
-            fi
+            "$hjcd" start --home "$node_home" --minimum-gas-prices 0uhjc --log_level debug >"$log_file" 2>&1 &
             daemon_pid=$!
             sleep 2
             if ! kill -0 "$daemon_pid" 2>/dev/null; then
