@@ -36,7 +36,7 @@ func TestHJCValidatorCommissionWithdrawalPreservesSupply(t *testing.T) {
 		distrtypes.ModuleName,
 		HJCModuleAccountPermissions()[distrtypes.ModuleName]...,
 	)
-	moduleAccount = core.AccountKeeper.NewAccount(ctx, moduleAccount).(authtypes.ModuleAccountI)
+	core.AccountKeeper.NewAccount(ctx, moduleAccount)
 	core.AccountKeeper.SetModuleAccount(ctx, moduleAccount)
 
 	valAddr := sdk.ValAddress([]byte{
