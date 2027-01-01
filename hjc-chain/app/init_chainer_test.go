@@ -8,6 +8,7 @@ import (
 
 	abci "github.com/cometbft/cometbft/abci/types"
 	"github.com/cosmos/cosmos-sdk/codec"
+	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
@@ -70,5 +71,31 @@ func TestHJCInitChainerRejectsNilRequest(t *testing.T) {
 	initChainer := NewHJCInitChainer(nil, &initTestModuleManager{}, &initTestUpgradeKeeper{})
 	if _, err := initChainer(sdk.Context{}, nil); err == nil {
 		t.Fatal("expected nil init-chain request to be rejected")
+	}
+}
+
+func TestHJCInitChainerInitializesModulesAfterValidGenesis(t *testing.T) {
+	bankGenesis := banktypes.DefaultGenesisState()
+	rawBankGenesis, err := json.Marshal(bankGenesis)
+	if err != nil {
+		t.Fatalf("marshal default bank genesis: %v", err)
+	}
+	appState, err := json.Marshal(map[string]json.RawMessage{banktypes.ModuleName: rawBankGenesis})
+	if err != nil {
+		t.Fatalf("marshal app genesis: %v", err)
+	}
+
+	modules := &initTestModuleManager{}
+	upgrades := &initTestUpgradeKeeper{}
+	appCodec := codec.NewProtoCodec(codectypes.NewInterfaceRegistry())
+	initChainer := NewHJCInitChainer(appCodec, modules, upgrades)
+	if _, err := initChainer(sdk.Context{}, &abci.RequestInitChain{AppStateBytes: appState}); err != nil {
+		t.Fatalf("valid HJC genesis rejected: %v", err)
+	}
+	if !upgrades.called {
+		t.Fatal("module version map was not written for valid genesis")
+	}
+	if !modules.initCalled {
+		t.Fatal("module genesis was not executed for valid genesis")
 	}
 }
