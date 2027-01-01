@@ -119,6 +119,18 @@ func newApp(logger log.Logger, db dbm.DB, appOpts servertypes.AppOptions) server
 		if !strings.Contains(err.Error(), "version does not exist") {
 			panic(fmt.Errorf("load HJC application state: %w", err))
 		}
+		iterator, iterErr := db.Iterator(nil, nil)
+		if iterErr != nil {
+			panic(fmt.Errorf("inspect HJC application database after load failure: %w", iterErr))
+		}
+		databaseHasData := iterator.Valid()
+		closeErr := iterator.Close()
+		if closeErr != nil {
+			panic(fmt.Errorf("close HJC application database iterator: %w", closeErr))
+		}
+		if databaseHasData {
+			panic(fmt.Errorf("refusing to initialize over non-empty HJC application database: %w", err))
+		}
 		if initErr := hjc.Init(); initErr != nil {
 			panic(fmt.Errorf("initialize fresh HJC application state: %w", initErr))
 		}
