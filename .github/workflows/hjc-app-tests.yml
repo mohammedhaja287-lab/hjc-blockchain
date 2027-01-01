@@ -103,8 +103,12 @@ jobs:
           kill -TERM "$daemon_pid"
           wait "$daemon_pid"
           daemon_pid=""
-          echo "Application database files after first shutdown:"
-          find "$node_home/data" -maxdepth 2 -type f -printf '%p %s bytes\\n' | sort
+          echo "HJC node home after first shutdown: $node_home"
+          echo "All node-home paths (including database directories):"
+          find "$node_home" -maxdepth 5 -print | sort
+          echo "Application database directory details:"
+          ls -la "$node_home/data" || true
+          ls -la "$node_home/data/application.db" || true
           echo "First daemon startup/commit log markers:"
           grep -E "HJC application store|Commit|commit|Closing application.db" "$node_home/start-1.log" | tail -n 60 || true
 
