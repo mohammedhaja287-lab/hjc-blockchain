@@ -133,20 +133,19 @@ func newApp(logger log.Logger, db dbm.DB, appOpts servertypes.AppOptions) server
 		panic(err)
 	}
 
-	hasEntries, err := databaseHasEntries(db)
-	if err != nil {
-		panic(err)
-	}
-	if !hasEntries {
-		if err := hjc.Init(); err != nil {
-			panic(fmt.Errorf("initialize fresh HJC application state: %w", err))
+	if err := hjc.LoadLatestVersion(); err != nil {
+		hasEntries, inspectErr := databaseHasEntries(db)
+		if inspectErr != nil {
+			panic(inspectErr)
+		}
+		if hasEntries {
+			panic(fmt.Errorf("load existing HJC application state; refusing fresh initialization because the database is non-empty: %w", err))
+		}
+		if initErr := hjc.Init(); initErr != nil {
+			panic(fmt.Errorf("initialize fresh HJC application state after empty database check: %w", initErr))
 		}
 		logger.Info("Initialized fresh HJC application store", "height", hjc.LastBlockHeight(), "app_hash", fmt.Sprintf("%X", hjc.LastCommitID().Hash))
 		return hjc
-	}
-
-	if err := hjc.LoadLatestVersion(); err != nil {
-		panic(fmt.Errorf("load existing HJC application state; refusing fresh initialization because the database is non-empty: %w", err))
 	}
 	logger.Info("Loaded existing HJC application store", "height", hjc.LastBlockHeight(), "app_hash", fmt.Sprintf("%X", hjc.LastCommitID().Hash))
 	return hjc
