@@ -65,10 +65,14 @@ func validateHJCModuleImplementation(name string, appModule module.AppModule) er
 
 // validateHJCModuleImplementations validates both the complete approved
 // module-name set and each module's concrete SDK implementation type.
-func validateHJCModuleImplementations(modules map[string]module.AppModule) error {
+func validateHJCModuleImplementations(modules map[string]any) error {
 	names := make([]string, 0, len(modules))
-	for name, appModule := range modules {
+	for name, value := range modules {
 		names = append(names, name)
+		appModule, ok := value.(module.AppModule)
+		if !ok {
+			return fmt.Errorf("HJC SDK module %q does not implement module.AppModule (got %T)", name, value)
+		}
 		if err := validateHJCModuleImplementation(name, appModule); err != nil {
 			return err
 		}
