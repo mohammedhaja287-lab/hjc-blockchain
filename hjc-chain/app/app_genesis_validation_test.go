@@ -19,9 +19,9 @@ func defaultHJCGenesisState(t *testing.T) map[string]json.RawMessage {
 	mintGenesis.Params.MintDenom = BaseDenom
 	state := map[string]json.RawMessage{}
 	for name, value := range map[string]any{
-		banktypes.ModuleName: bankGenesis,
+		banktypes.ModuleName:    bankGenesis,
 		stakingtypes.ModuleName: stakingGenesis,
-		minttypes.ModuleName: mintGenesis,
+		minttypes.ModuleName:    mintGenesis,
 	} {
 		raw, err := json.Marshal(value)
 		if err != nil {
