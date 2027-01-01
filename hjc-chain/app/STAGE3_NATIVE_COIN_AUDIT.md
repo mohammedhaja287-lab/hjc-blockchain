@@ -2,9 +2,9 @@
 
 Status: **IN PROGRESS — configured SDK supply paths and standard reward/transfer invariants are covered by implementation tests and passing CI. Broader custom-module, upgrade-handler, and production-readiness review remains open.**
 Branch: `stage-3-hjc-native-coin`
-Latest verified CI: push run #279 and matching PR run #278 both passed all 9 workflow steps.
-- Push: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53214045423
-- Pull request: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53213703240
+Latest verified CI on the module-allowlist code commit `0b4624ff3b9cd475806477048c2e6e8445e68c24`: push run #289 and PR run #290 both passed all 9 workflow steps.
+- Push: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53214687829
+- Pull request: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53214693720
 Roadmap objective: implement HJC as the chain's native coin.
 
 ## 1. Fixed, approved parameters
@@ -62,11 +62,11 @@ Runtime keeper-level tests use actual SDK keepers with the HJC restricted bank k
 4. No long-term inflation, block reward, or issuance schedule has been approved. Do not infer one from the test MintFn or local CI issuance.
 5. CI's local minimum gas price of `0uhjc` and the tested 1 `uhjc` fee are development evidence, not an approved production fee/gas policy.
 6. Production chain ID remains undecided; `hjc-local-1` is development-only.
-7. Re-run the complete CI workflow on the module-allowlist hardening commits and confirm both push and PR checks pass. Stage 3 acceptance remains open until the remaining review is completed and its evidence is recorded. PR #1 must not be merged unless the user explicitly authorizes the merge.
+7. The module-allowlist hardening commit has passed the complete push and PR CI workflows (runs #289 and #290, all 9 steps each). After this audit-document update, rerun CI and record its results. Stage 3 acceptance remains open until the remaining review is completed and its evidence is recorded. PR #1 must not be merged unless the user explicitly authorizes the merge.
 
 ## 6. CI evidence
 
-Both latest workflow runs completed successfully with all 9 steps passing:
+The latest code-validation push and PR workflow runs (#289 and #290) completed successfully with all 9 steps passing each:
 - Formatting.
 - Dependency resolution and IAVL recovery.
 - Validator genesis, daemon startup, and restart recovery smoke test.
