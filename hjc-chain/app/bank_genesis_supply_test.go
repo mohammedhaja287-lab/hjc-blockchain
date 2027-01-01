@@ -20,11 +20,28 @@ func TestValidateBankGenesisSupply(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			balances := []banktypes.Balance{{Address: "genesis-account", Coins: sdk.NewCoins(tt.balance)}}
-			err := ValidateBankGenesisSupply(balances)
+			genesis := banktypes.DefaultGenesisState()
+			genesis.Balances = []banktypes.Balance{{
+				Address: "genesis-account",
+				Coins:   sdk.NewCoins(tt.balance),
+			}}
+			genesis.Supply = sdk.NewCoins(tt.balance)
+			err := ValidateBankGenesisSupply(*genesis)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("ValidateBankGenesisSupply() error = %v, wantErr %v", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestValidateBankGenesisSupplyRejectsInconsistentSupply(t *testing.T) {
+	genesis := banktypes.DefaultGenesisState()
+	genesis.Balances = []banktypes.Balance{{
+		Address: "genesis-account",
+		Coins:   sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, 100)),
+	}}
+	genesis.Supply = sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, 101))
+	if err := ValidateBankGenesisSupply(*genesis); err == nil {
+		t.Fatal("expected inconsistent bank genesis supply to be rejected")
 	}
 }
