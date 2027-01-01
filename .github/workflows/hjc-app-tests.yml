@@ -39,7 +39,9 @@ jobs:
           go test -count=1 -v ./app -run '^(TestGoLevelDBPreservesEmptyIAVLRootAfterReopen|TestGoLevelDBPreservesAllHJCModuleIAVLRootsAfterReopen)$'
       - name: Smoke-test validator genesis, daemon startup, and restart recovery
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          trap 'rc=$?; echo "SMOKE TEST FAILED at line $LINENO: $BASH_COMMAND (exit $rc)"; echo "HOME=$node_home PID=$daemon_pid"; if [[ -n "$node_home" ]]; then for log in "$node_home"/start-*.log; do [[ -f "$log" ]] || continue; echo "----- $log -----"; cat "$log"; done; fi' ERR
+          set -x
           node_home="$(mktemp -d)"
           daemon_pid=""
           cleanup() {
@@ -137,11 +139,17 @@ jobs:
           }
 
           start_daemon
+          echo "CHECK: waiting for first committed height"
           first_height="$(wait_for_height 2)"
+          echo "CHECK: first_height=$first_height"
           jq -e '.result.node_info.network == "hjc-local-1"' "$node_home/status.json" >/dev/null
+          echo "CHECK: validating chain ID"
           validator_address="$("$hjcd" keys show validator -a --keyring-backend test --home "$node_home")"
+          echo "CHECK: validator address resolved"
           before_app_hash="$(app_hash_at_height "$first_height")"
+          echo "CHECK: querying committed state before restart"
           state_snapshot "$first_height" "$validator_address" >"$node_home/state-before.json"
+          echo "CHECK: pre-restart state snapshot complete"
           kill -TERM "$daemon_pid"
           wait "$daemon_pid"
           daemon_pid=""
