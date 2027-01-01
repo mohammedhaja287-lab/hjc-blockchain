@@ -55,12 +55,14 @@ func TestHJCDelegatorRewardWithdrawalPreservesSupply(t *testing.T) {
 	valCodec := address.NewBech32Codec(AddressPrefix + "valoper")
 	stakingKeeper.EXPECT().ValidatorAddressCodec().Return(valCodec).AnyTimes()
 
+	valOperator, err := valCodec.BytesToString(valAddr)
+	require.NoError(t, err)
 	pubKeys := simtestutil.CreateTestPubKeys(1)
-	validator, err := stakingtypes.NewValidator(valCodec.BytesToString(valAddr), pubKeys[0], stakingtypes.Description{Moniker: "hjc-test-validator"})
+	validator, err := stakingtypes.NewValidator(valOperator, pubKeys[0], stakingtypes.Description{Moniker: "hjc-test-validator"})
 	require.NoError(t, err)
 	validator.Tokens = sdkmath.NewInt(100)
 	validator.DelegatorShares = sdkmath.LegacyNewDec(100)
-	delegation := stakingtypes.NewDelegation(delAddr.String(), valCodec.BytesToString(valAddr), sdkmath.LegacyNewDec(100))
+	delegation := stakingtypes.NewDelegation(delAddr.String(), valOperator, sdkmath.LegacyNewDec(100))
 	stakingKeeper.EXPECT().Validator(gomock.Any(), valAddr).Return(validator, nil).AnyTimes()
 	stakingKeeper.EXPECT().Delegation(gomock.Any(), delAddr, valAddr).Return(delegation, nil).AnyTimes()
 
