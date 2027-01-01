@@ -3,8 +3,8 @@ package app
 import (
 	"fmt"
 
-	dbm "github.com/cosmos/cosmos-db"
 	"cosmossdk.io/log/v2"
+	dbm "github.com/cosmos/cosmos-db"
 	"github.com/cosmos/cosmos-sdk/baseapp"
 	"github.com/cosmos/cosmos-sdk/baseapp/blockexec"
 	"github.com/cosmos/cosmos-sdk/server/types"
