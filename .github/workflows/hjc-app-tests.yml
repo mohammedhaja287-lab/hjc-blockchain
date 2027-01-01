@@ -64,6 +64,24 @@ jobs:
           jq -e '.chain_id == "hjc-local-1" and (.app_state.bank != null)' "$node_home/config/genesis.json" >/dev/null
           test "$gentx_count" -gt 0
 
+          daemon_is_running() {
+            [[ -n "$daemon_pid" ]] && kill -0 "$daemon_pid" 2>/dev/null &&
+              [[ "$(ps -o stat= -p "$daemon_pid" 2>/dev/null | tr -d ' ')" != Z* ]]
+          }
+          report_daemon_exit() {
+            local log_file="$1"
+            local exit_code=0
+            if wait "$daemon_pid"; then
+              exit_code=0
+            else
+              exit_code=$?
+            fi
+            echo "HJC daemon process $daemon_pid exited; exit_code=$exit_code"
+            echo "----- complete daemon log: $log_file -----"
+            cat "$log_file" || true
+            echo "----- end daemon log -----"
+            return 1
+          }
           start_number=0
           start_daemon() {
             start_number=$((start_number + 1))
@@ -71,15 +89,17 @@ jobs:
             echo "Starting HJC daemon (run $start_number)..."
             "$hjcd" start --home "$node_home" --minimum-gas-prices 0uhjc --log_level debug >"$log_file" 2>&1 &
             daemon_pid=$!
-            sleep 2
-            if ! kill -0 "$daemon_pid" 2>/dev/null; then
-              cat "$log_file"
-              echo "HJC daemon exited during startup"
-              return 1
-            fi
+            for attempt in $(seq 1 10); do
+              if ! daemon_is_running; then
+                report_daemon_exit "$log_file"
+              fi
+              sleep 1
+            done
+            echo "HJC daemon process remains alive after startup; pid=$daemon_pid"
           }
           wait_for_height() {
             local minimum_height="$1"
+            local log_file="$node_home/start-$start_number.log"
             for attempt in $(seq 1 60); do
               if curl --fail --silent http://127.0.0.1:26657/status >"$node_home/status.json"; then
                 local height
@@ -89,14 +109,15 @@ jobs:
                   return 0
                 fi
               fi
-              if ! kill -0 "$daemon_pid" 2>/dev/null; then
-                cat "$node_home/start-$start_number.log"
-                return 1
+              if ! daemon_is_running; then
+                report_daemon_exit "$log_file"
               fi
               sleep 1
             done
-            cat "$node_home/start-$start_number.log"
             echo "HJC daemon did not reach block height $minimum_height"
+            echo "----- complete daemon log: $log_file -----"
+            cat "$log_file" || true
+            echo "----- end daemon log -----"
             return 1
           }
           app_hash_at_height() {
