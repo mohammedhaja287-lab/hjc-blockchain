@@ -7,11 +7,16 @@ import (
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 )
 
-// ValidateBankGenesisSupply checks the aggregate uhjc balances in bank genesis.
-// Call it after banktypes.GenesisState.Validate and before module genesis runs.
-func ValidateBankGenesisSupply(balances []banktypes.Balance) error {
+// ValidateBankGenesisSupply validates the bank genesis state and rejects an
+// aggregate uhjc balance above the HJC maximum. Call this before bank module
+// InitGenesis so invalid supply never enters consensus state.
+func ValidateBankGenesisSupply(genesis banktypes.GenesisState) error {
+	if err := genesis.Validate(); err != nil {
+		return fmt.Errorf("invalid bank genesis: %w", err)
+	}
+
 	total := sdkmath.ZeroInt()
-	for _, balance := range balances {
+	for _, balance := range genesis.Balances {
 		total = total.Add(balance.Coins.AmountOf(BaseDenom))
 	}
 	maxSupply := sdkmath.NewInt(MaxSupplyBaseUnits)
