@@ -56,7 +56,7 @@ jobs:
           "$hjcd" genesis gentx validator 1000000uhjc --chain-id hjc-local-1 --keyring-backend test --home "$node_home"
           "$hjcd" genesis collect-gentxs --home "$node_home"
           test -s "$node_home/config/genesis.json"
-          jq -e '.chain_id == "hjc-local-1" and (.app_state.bank != null) and (.app_state.staking.validators | length > 0)' "$node_home/config/genesis.json" >/dev/null
+          jq -e '.chain_id == "hjc-local-1" and (.app_state.bank != null) and (.app_state.genutil.gen_txs | length > 0)' "$node_home/config/genesis.json" >/dev/null
 
           start_daemon() {
             "$hjcd" start --home "$node_home" --minimum-gas-prices 0uhjc >"$node_home/start.log" 2>&1 &
