@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	sdkmath "cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 )
@@ -27,12 +28,13 @@ func HJCMintingRestriction(
 			if coin.Denom != BaseDenom {
 				continue
 			}
-			nextSupply := currentSupply(ctx, BaseDenom).Amount.Add(coin.Amount)
-			maxSupply := sdk.NewInt(MaxSupplyBaseUnits)
+			supply := currentSupply(ctx, BaseDenom).Amount
+			nextSupply := supply.Add(coin.Amount)
+			maxSupply := sdkmath.NewInt(MaxSupplyBaseUnits)
 			if nextSupply.GT(maxSupply) {
 				return fmt.Errorf(
 					"mint would exceed HJC maximum supply: current %s uhjc, mint %s uhjc, maximum %s uhjc",
-					currentSupply(ctx, BaseDenom).Amount, coin.Amount, maxSupply,
+					supply, coin.Amount, maxSupply,
 				)
 			}
 		}
