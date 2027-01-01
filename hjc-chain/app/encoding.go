@@ -57,8 +57,8 @@ func MakeEncodingConfig() (EncodingConfig, error) {
 
 	return EncodingConfig{
 		InterfaceRegistry: interfaceRegistry,
-		Codec:              appCodec,
-		LegacyAmino:        legacyAmino,
-		TxConfig:           txConfig,
+		Codec:             appCodec,
+		LegacyAmino:       legacyAmino,
+		TxConfig:          txConfig,
 	}, nil
 }
