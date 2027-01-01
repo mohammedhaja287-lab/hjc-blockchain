@@ -2,8 +2,8 @@
 
 Status: **IN PROGRESS — native denomination, staking, transfer, supply-cap enforcement, SDK mint BeginBlocker, validator commission withdrawal, delegator reward withdrawal, and unbonding supply-invariance integration tests are implemented and pass CI; final Stage 3 acceptance review remains open**
 Branch: `stage-3-hjc-native-coin`
-Latest verified CI commit: `de5c741296261f09c44bdb6c372dbf3500802261` (push run #272 and PR run #276)
-CI: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53212854406
+Latest verified push CI commit: `0fff07bf8077789a1b4cc70f645dde2de6b8457f` (push run #277 passed all 9 steps). Matching PR run #278 is still in progress.
+CI: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53213697057
 Roadmap objective: implement HJC as the chain's native coin.
 
 ## 1. Fixed, approved parameters
@@ -26,7 +26,7 @@ Roadmap objective: implement HJC as the chain's native coin.
 - `TestHJCInitChainerRejectsOverSupplyBeforeModuleInitialization` verifies over-cap bank genesis is rejected before module initialization.
 - **Core-keeper constructor integration test:** `TestNewHJCCoreKeepersEnforcesHJCSupplyCap` uses the actual `NewHJCCoreKeepers` constructor, confirms a mint up to the exact maximum succeeds, confirms the next 1 `uhjc` is rejected, and confirms supply remains unchanged after rejection. This tests the core-keeper constructor path; it does not claim to exercise every path in the full running application.
 - **SDK mint-module BeginBlocker integration test:** `TestHJCMintModuleBeginBlockRespectsSupplyCap` constructs the actual HJC core keepers, passes the resulting restricted bank keeper to the Cosmos SDK mint keeper, and invokes the SDK `mintmodule.BeginBlocker` entry point. A controlled test MintFn mints 1 `uhjc`: issuance up to the exact HJC maximum succeeds, the next BeginBlocker issuance is rejected, and supply remains unchanged. The fixed MintFn is a test fixture, not a production inflation or reward policy.
-- **CI #276** (commit `de5c741296261f09c44bdb6c372dbf3500802261`) passed all 9 workflow steps: formatting, dependency resolution/IAVL recovery, validator genesis/daemon/restart smoke test, all HJC package tests, `go vet`, and `go build`. The matching push run #272 also passed all 9 steps.
+- **CI #277** (commit `0fff07bf8077789a1b4cc70f645dde2de6b8457f`) passed all 9 workflow steps: formatting, dependency resolution/IAVL recovery, validator genesis/daemon/restart smoke test, all HJC package tests, `go vet`, and `go build`. Matching PR run #278 is still running; do not count it as passed until it completes.
 - CI #235 verified live bank transfer and a 1 `uhjc` fee, live delegation of 1,000 `uhjc`, live unbonding of 400 `uhjc`, block issuance of 20 `uhjc` in the tested interval, supply remaining at or below the cap in that run, restart recovery, and unchanged AppHash/state at the checked height.
 
 ## 3. Source-level reward and withdrawal path audit
@@ -42,7 +42,7 @@ Roadmap objective: implement HJC as the chain's native coin.
 1. **Broader reward/distribution paths:** SDK mint BeginBlocker, validator commission withdrawal, delegator reward withdrawal, and staking unbonding now have integration tests. Before production, audit every enabled module and custom message/service for any alternate supply mutation path, and repeat this review for every SDK upgrade. Do not invent inflation or reward parameters.
 2. **Fees and gas:** a real transfer paid a 1 `uhjc` fee; CI starts the local test node with `0uhjc` minimum gas price. This is development-test configuration, not an approved production minimum gas price or fee schedule.
 3. **Genesis allocation and distribution:** no deterministic initial HJC allocation has been approved. Do not invent recipients or amounts.
-4. **Full acceptance:** complete remaining native-coin integration coverage, rerun the complete suite, and document the exact successful commit/run.
+4. **Full acceptance:** confirm matching PR CI #278 passes on the same commit, complete the final Stage 3 acceptance review, and document any remaining scope limitations. The current integration suite covers the configured SDK mint BeginBlocker, validator commission withdrawal, delegator reward withdrawal, and staking unbonding paths listed above; broader audit of all enabled modules/custom messages and future SDK upgrades remains a production-readiness task.
 
 ## 5. Decisions intentionally not invented
 
