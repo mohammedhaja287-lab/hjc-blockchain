@@ -13,28 +13,37 @@ import (
 )
 
 // NewHJCBaseApp creates the HJC BaseApp and mounts its persistent KV stores.
-//
-// This is the consensus-engine application foundation only. It deliberately
-// does not claim to be a complete chain: keepers, module manager, message
-// services, ante/post handlers, genesis lifecycle, and supply-cap enforcement
-// must be wired before a node can safely launch.
-//
-// ConfigureSDKAddressPrefixes must have been called before this constructor.
+// Use NewHJCAppFoundation when the application also needs its core keepers.
 func NewHJCBaseApp(
 	logger log.Logger,
 	db dbm.DB,
 	appOpts types.AppOptions,
 	baseAppOptions ...func(*baseapp.BaseApp),
 ) (*baseapp.BaseApp, error) {
+	app, err := NewHJCAppFoundation(logger, db, appOpts, baseAppOptions...)
+	if err != nil {
+		return nil, err
+	}
+	return app.BaseApp, nil
+}
+
+// newHJCBaseAppWithEncoding builds the BaseApp and returns the shared encoding
+// configuration and store keys required by keeper construction.
+func newHJCBaseAppWithEncoding(
+	logger log.Logger,
+	db dbm.DB,
+	appOpts types.AppOptions,
+	baseAppOptions ...func(*baseapp.BaseApp),
+) (*baseapp.BaseApp, EncodingConfig, map[string]*storetypes.KVStoreKey, error) {
 	encoding, err := MakeEncodingConfig()
 	if err != nil {
-		return nil, fmt.Errorf("create HJC encoding config: %w", err)
+		return nil, EncodingConfig{}, nil, fmt.Errorf("create HJC encoding config: %w", err)
 	}
 
 	keys := NewHJCStoreKeys()
 	storeKeys, err := HJCStoreKeyList(keys)
 	if err != nil {
-		return nil, fmt.Errorf("validate HJC store keys: %w", err)
+		return nil, EncodingConfig{}, nil, fmt.Errorf("validate HJC store keys: %w", err)
 	}
 
 	baseApp := baseapp.NewBaseApp(
@@ -57,8 +66,8 @@ func NewHJCBaseApp(
 	)
 
 	if err := baseApp.RegisterStreamingServices(appOpts, keys); err != nil {
-		return nil, fmt.Errorf("register HJC streaming services: %w", err)
+		return nil, EncodingConfig{}, nil, fmt.Errorf("register HJC streaming services: %w", err)
 	}
 
-	return baseApp, nil
+	return baseApp, encoding, keys, nil
 }
