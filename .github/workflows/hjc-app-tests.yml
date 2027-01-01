@@ -133,25 +133,24 @@ jobs:
           wait_for_tx_commit() {
             local tx_hash="$1"
             local output="$node_home/tx-$tx_hash.json"
-            local errors="$node_home/tx-$tx_hash.stderr"
+            local rpc_hash="0x$tx_hash"
             for attempt in $(seq 1 60); do
-              if "$hjcd" query tx "$tx_hash" --home "$node_home" --output json >"$output" 2>"$errors"; then
+              if curl --fail --silent --show-error "http://127.0.0.1:26657/tx?hash=$rpc_hash&prove=true" >"$output" 2>/dev/null; then
                 local code
-                code="$(jq -r '.tx_response.code // empty' "$output")"
+                code="$(jq -r '.result.tx_result.code // empty' "$output")"
                 if [[ "$code" =~ ^[0-9]+$ ]]; then
                   if [[ "$code" != "0" ]]; then
                     echo "Transaction committed with non-zero execution code: $tx_hash" >&2
                     cat "$output" >&2
                     return 1
                   fi
-                  jq -er '.tx_response.height' "$output"
+                  jq -er '.result.height' "$output"
                   return 0
                 fi
               fi
               sleep 1
             done
             echo "Transaction was not indexed as committed within 60 seconds: $tx_hash" >&2
-            cat "$errors" >&2 || true
             cat "$output" >&2 || true
             return 1
           }
