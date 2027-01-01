@@ -1,23 +1,21 @@
-name: HJC app foundation tests
+name: HJC Go verification
 
 on:
   push:
     branches:
       - migration/cosmos-sdk-cometbft
     paths:
-      - "hjc-chain/app/**"
-      - "hjc-chain/go.mod"
+      - "hjc-chain/**"
       - ".github/workflows/hjc-app-tests.yml"
   pull_request:
     branches:
       - migration/cosmos-sdk-cometbft
     paths:
-      - "hjc-chain/app/**"
-      - "hjc-chain/go.mod"
+      - "hjc-chain/**"
       - ".github/workflows/hjc-app-tests.yml"
 
 jobs:
-  app-foundation:
+  hjc-go:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,10 +29,14 @@ jobs:
           cache-dependency-path: hjc-chain/go.mod
       - name: Check formatting
         run: |
-          files="$(gofmt -l app)"
+          files="$(gofmt -l .)"
           printf "Files requiring gofmt:\n%s\n" "$files"
           test -z "$files"
       - name: Resolve Go dependencies
         run: go mod tidy
-      - name: Test HJC app foundation
-        run: go test -count=1 ./app
+      - name: Test all HJC packages
+        run: go test -count=1 ./...
+      - name: Vet all HJC packages
+        run: go vet ./...
+      - name: Build all HJC packages
+        run: go build ./...
