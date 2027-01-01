@@ -1,0 +1,36 @@
+name: HJC app foundation tests
+
+on:
+  push:
+    branches:
+      - migration/cosmos-sdk-cometbft
+    paths:
+      - "hjc-chain/app/**"
+      - "hjc-chain/go.mod"
+      - ".github/workflows/hjc-app-tests.yml"
+  pull_request:
+    branches:
+      - migration/cosmos-sdk-cometbft
+    paths:
+      - "hjc-chain/app/**"
+      - "hjc-chain/go.mod"
+      - ".github/workflows/hjc-app-tests.yml"
+
+jobs:
+  app-foundation:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hjc-chain
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache: true
+          cache-dependency-path: hjc-chain/go.mod
+      - name: Check formatting
+        run: |
+          test -z "$(gofmt -l app)"
+      - name: Test HJC app foundation
+        run: go test -count=1 ./app
