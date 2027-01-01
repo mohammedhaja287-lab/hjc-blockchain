@@ -7,9 +7,10 @@ import (
 )
 
 func TestConfigureSDKAddressPrefixes(t *testing.T) {
-	ConfigureSDKAddressPrefixes()
+	config := sdk.NewConfig()
+	setSDKAddressPrefixes(config)
+	config.Seal()
 
-	config := sdk.GetConfig()
 	if got := config.GetBech32AccountAddrPrefix(); got != "cosmos" {
 		t.Fatalf("account prefix = %q, want cosmos", got)
 	}
