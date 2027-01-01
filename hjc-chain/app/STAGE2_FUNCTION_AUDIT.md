@@ -69,3 +69,35 @@ GitHub Actions run [#125](https://github.com/mohammedhaja287-lab/hjc-blockchain/
 
 
 GitHub Actions run [#127](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53154008380) passed the real `hjcd init` command and generated-genesis checks. Run [#128](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53154856228) then attempted real daemon startup but failed at InitChain: the default `hjcd init` genesis has an empty staking validator list, so it is not a valid single-validator chain genesis. This failure is retained as an open runtime issue; it is not counted as a successful daemon test. The daemon smoke step has been removed from the fast CI lane until the test provisions a valid validator genesis. The next implementation task is to add a deterministic validator-genesis setup and then restore daemon, InitChain and restart/recovery checks.
+
+
+## Final Stage 2 end-to-end review and baseline status (2027-01-01)
+
+This section supersedes the earlier "Required remaining Stage 2 evidence" and the historical note that validator-genesis/daemon/restart verification was still outstanding. Those statements describe earlier commits and are no longer current.
+
+GitHub Actions run [#180](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53185223393) passed on commit `6b455be626b55e0087f9e92d58ecb75b763beab9` on `migration/cosmos-sdk-cometbft`. The job completed successfully for formatting, dependency resolution and IAVL recovery, real validator-genesis setup, daemon startup, transaction submission, restart/state recovery, all HJC package tests, vet, and build.
+
+### End-to-end transaction and monetary-policy evidence
+
+- The workflow provisions a temporary single-validator genesis using `hjcd init`, validator and recipient keys, funded genesis accounts, `gentx`, and `collect-gentxs`; it verifies the chain ID and a non-empty validator transaction set.
+- A real `hjcd tx bank send` of 1,234 uhjc is accepted and committed. The recipient balance increases by exactly 1,234 uhjc; the sender decreases by exactly 1,235 uhjc, including the 1 uhjc fee.
+- The supply query is parsed strictly for the `uhjc` denomination. The observed supply increase is exactly 20 uhjc from the current block issuance (1,001,000,040 to 1,001,000,060 uhjc); the test also asserts the resulting supply is no greater than 21,000,000,000,000 uhjc.
+- `TestRestrictedBankKeeperEnforcesHJCSupplyCap` exercises the actual restricted bank keeper mint path: minting to the exact maximum succeeds, an additional uhjc mint is rejected, and rejected minting leaves supply unchanged.
+- `TestHJCInitChainerRejectsOverSupplyBeforeModuleInitialization` verifies over-cap genesis is rejected before the module version map is written or module InitGenesis runs.
+- The daemon is stopped and restarted with the same temporary home. At the same committed height, sender/recipient balances, total supply, validator set, and AppHash are unchanged; the restarted daemon continues producing blocks.
+- IAVL recovery tests, `go test -count=1 ./...`, `go vet ./...`, and `go build ./...` all pass.
+
+### Final acceptance checklist
+
+| Requirement | Result |
+|---|---|
+| Real validator genesis and `hjcd init` | PASS |
+| Daemon startup and first committed blocks | PASS |
+| Real committed bank transfer and fee accounting | PASS |
+| Strict uhjc supply query and expected issuance | PASS |
+| Exact-cap mint succeeds; over-cap mint rejected without supply mutation | PASS |
+| Over-cap genesis rejected before module initialization | PASS |
+| Persistent restart, same-height snapshot, and AppHash recovery | PASS |
+| IAVL recovery, full tests, vet, build, formatting | PASS |
+
+**Stage 2 implementation baseline: verified.** Run #180 is the retained green end-to-end evidence. The supply smoke test currently expects 20 uhjc of block issuance for this development-chain configuration; update that assertion if issuance parameters or block reward behavior are deliberately changed. This baseline is not a production-launch or independent security-audit approval. The production chain ID, validator operations, peer/network security, and independent security review remain separate pre-launch work.
