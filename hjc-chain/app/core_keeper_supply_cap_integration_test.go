@@ -19,6 +19,10 @@ func TestNewHJCCoreKeepersEnforcesHJCSupplyCap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("make HJC encoding config: %v", err)
 	}
+	// MakeEncodingConfig registers SDK standard interfaces; this isolated
+	// core-keeper test also stores a module account, so register auth account
+	// implementations on the same registry used by its codec.
+	authtypes.RegisterInterfaces(encoding.InterfaceRegistry)
 
 	keys := NewHJCStoreKeys()
 	ctx := testutil.DefaultContextWithKeys(keys, nil, nil)
