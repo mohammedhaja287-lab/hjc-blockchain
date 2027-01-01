@@ -7,16 +7,13 @@ import (
 	"github.com/cosmos/cosmos-sdk/x/auth"
 	authsims "github.com/cosmos/cosmos-sdk/x/auth/simulation"
 	"github.com/cosmos/cosmos-sdk/x/auth/vesting"
-	"github.com/cosmos/cosmos-sdk/x/authz"
 	authzmodule "github.com/cosmos/cosmos-sdk/x/authz/module"
 	"github.com/cosmos/cosmos-sdk/x/bank"
 	"github.com/cosmos/cosmos-sdk/x/consensus"
 	"github.com/cosmos/cosmos-sdk/x/distribution"
 	"github.com/cosmos/cosmos-sdk/x/evidence"
-	"github.com/cosmos/cosmos-sdk/x/feegrant"
 	feegrantmodule "github.com/cosmos/cosmos-sdk/x/feegrant/module"
 	"github.com/cosmos/cosmos-sdk/x/genutil"
-	"github.com/cosmos/cosmos-sdk/x/genutil/types"
 	"github.com/cosmos/cosmos-sdk/x/gov"
 	"github.com/cosmos/cosmos-sdk/x/mint"
 	"github.com/cosmos/cosmos-sdk/x/slashing"
@@ -41,7 +38,8 @@ func (app *HJCApp) InitializeHJCModules() error {
 		app.AuthzKeeper == nil {
 		return fmt.Errorf("initialize all HJC module keepers before constructing modules")
 	}
-	if app.Encoding.Codec == nil || app.Encoding.TxConfig == nil {
+	if app.Encoding.Codec == nil || app.Encoding.TxConfig == nil ||
+		app.Encoding.InterfaceRegistry == nil {
 		return fmt.Errorf("HJC encoding configuration is incomplete")
 	}
 
@@ -61,10 +59,6 @@ func (app *HJCApp) InitializeHJCModules() error {
 		authzmodule.NewAppModule(app.Encoding.Codec, app.AuthzKeeper, app.AccountKeeper, app.BankKeeper, app.Encoding.InterfaceRegistry),
 		consensus.NewAppModule(app.Encoding.Codec, app.ConsensusParamsKeeper),
 	}
-
-	// genutil's basic module validates genesis transactions with this validator.
-	// Keep the SDK's default validator rather than accepting arbitrary messages.
-	_ = types.DefaultMessageValidator
 	return app.InitializeHJCModuleManager(modules...)
 }
 
@@ -74,12 +68,4 @@ func (app *HJCApp) Name() string {
 		return ChainName
 	}
 	return app.BaseApp.Name()
-}
-
-// Configurator returns the module service configurator after initialization.
-func (app *HJCApp) Configurator() module.Configurator {
-	if app == nil {
-		return nil
-	}
-	return app.Configurator
 }
