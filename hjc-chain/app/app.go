@@ -59,7 +59,6 @@ func NewHJCApp(
 	return hjcApp, nil
 }
 
-
 // AutoCliOpts exposes HJC module gRPC query and transaction services through
 // the SDK's generated CLI. SDK v0.55 migrated core module queries to AutoCLI;
 // BasicModuleManager.AddQueryCommands alone cannot register bank or staking.
@@ -75,11 +74,11 @@ func (app *HJCApp) AutoCliOpts(clientCtx client.Context) autocli.AppOptions {
 		}
 	}
 	return autocli.AppOptions{
-		Modules:                modules,
-		ModuleOptions:          services.ExtractAutoCLIOptions(app.ModuleManager.Modules),
-		AddressCodec:           app.AccountKeeper.AddressCodec(),
-		ValidatorAddressCodec:  address.NewBech32Codec(sdk.GetConfig().GetBech32ValidatorAddrPrefix()),
-		ConsensusAddressCodec:  address.NewBech32Codec(sdk.GetConfig().GetBech32ConsensusAddrPrefix()),
-		ClientCtx:              clientCtx,
+		Modules:               modules,
+		ModuleOptions:         services.ExtractAutoCLIOptions(app.ModuleManager.Modules),
+		AddressCodec:          app.AccountKeeper.AddressCodec(),
+		ValidatorAddressCodec: address.NewBech32Codec(sdk.GetConfig().GetBech32ValidatorAddrPrefix()),
+		ConsensusAddressCodec: address.NewBech32Codec(sdk.GetConfig().GetBech32ConsensusAddrPrefix()),
+		ClientCtx:             clientCtx,
 	}
 }
