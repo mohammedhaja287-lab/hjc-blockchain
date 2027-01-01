@@ -46,7 +46,15 @@ The Cosmos SDK v0.55.2 staking and distribution bank-keeper interfaces used here
 
 Runtime keeper-level tests use actual SDK keepers with the HJC restricted bank keeper. They are not a full multi-validator production-network simulation.
 
-## 4. Audit limitations and extension-point risks
+## 4. Upgrade and migration lifecycle review
+
+- The application constructs the SDK v0.55.2 `UpgradeKeeper` with the governance module account as authority, registers the standard `x/upgrade` module, places it first in the PreBlock order, and routes BaseApp's PreBlock callback through `ModuleManager.PreBlock`. Genesis validation completes before `SetModuleVersionMap` and module `InitGenesis` are called.
+- The current application registers **no named upgrade handlers** and configures no store-loader migrations. This is not silently treated as a completed migration audit: there is no approved HJC upgrade plan/name or migration implementation to register yet.
+- Cosmos SDK v0.55.2 requires a handler matching a scheduled plan's exact name on the upgraded binary. A missing handler at the scheduled height causes the upgrade to abort/panic rather than safely continue. Therefore, do not schedule or approve an HJC software-upgrade plan until the release containing its exact handler is built and tested.
+- Each future upgrade must register its named handler before starting the node. The handler must run the reviewed module migrations (normally `ModuleManager.RunMigrations` with the stored version map), perform any app-specific state changes, and be paired with an `UpgradeStoreLoader` when store keys are added, renamed, or deleted. Tests must cover the plan name, from/to module version map, migration effects, store-loader behavior, and supply-cap invariants.
+- No generic no-op handler or arbitrary plan name is installed: inventing one would falsely imply that an actual HJC upgrade has been designed and reviewed.
+
+## 5. Audit limitations and extension-point risks
 
 - The default `NewHJCApp` path constructs the fixed standard module set above. The module-manager constructor now enforces an exact allowlist of those 14 module names and rejects unreviewed additions; tests cover the exact approved set, custom-module rejection, and duplicate rejection. Adding a custom module now requires an explicit allowlist/code review change and tests demonstrating safe keeper wiring and supply behavior.
 - Upgrade handlers and migrations remain trusted code and are not constrained by the module-name allowlist. Every future upgrade must be reviewed for direct store writes, supply changes, altered module permissions, replacement keepers, or new issuance paths.
@@ -54,16 +62,16 @@ Runtime keeper-level tests use actual SDK keepers with the HJC restricted bank k
 - SDK module source and interfaces reviewed here correspond to Cosmos SDK v0.55.2. Repeat this audit on every SDK/dependency upgrade and review the exact source version being built.
 - The current evidence does not constitute an independent security audit, formal verification, production deployment test, or full adversarial validator-network test.
 
-## 5. Remaining decisions and production work
+## 6. Remaining decisions and production work
 
-1. Complete review of every enabled standard module, custom message/service, and upgrade/migration handler before production. The manager now rejects unreviewed extra modules, but every future allowlist change must include targeted supply-path review and tests.
+1. No named upgrade handler or store-loader migration is registered in the current app. Do not schedule an upgrade plan until a release-specific handler and any required store loader are implemented, reviewed, and tested. Review every future migration for direct store writes, supply changes, altered module permissions, replacement keepers, and new issuance paths. The module manager rejects unreviewed extra modules.
 2. No initial allocation amounts or recipient categories have been approved. Do not invent recipients or balances.
 3. No long-term inflation, block reward, or issuance schedule has been approved. Do not infer one from the test MintFn or local CI issuance.
 4. CI's local minimum gas price of `0uhjc` and the tested 1 `uhjc` fee are development evidence, not an approved production fee/gas policy.
 5. Production chain ID remains undecided; `hjc-local-1` is development-only.
 6. The latest recorded code-validation push run is #299 on commit `58e0ded7e72f0c5994506fdc11d1d87001cbf8c6`; all 9 workflow steps passed. This audit-document correction must itself pass CI before it is considered verified. Stage 3 acceptance remains open until the remaining review is completed and its evidence is recorded. PR #1 must not be merged unless the user explicitly authorizes the merge.
 
-## 6. CI evidence
+## 7. CI evidence
 
 The latest code-validation push workflow run (#299) completed successfully with all 9 steps passing:
 - Formatting.
@@ -75,6 +83,6 @@ The latest code-validation push workflow run (#299) completed successfully with 
 
 The passing CI runs validate the tested commit and workflow only; they do not close the broader audit limitations above.
 
-## 7. Acceptance rule
+## 8. Acceptance rule
 
 Mark Stage 3 complete only when the native `uhjc` denomination is wired into actual genesis/runtime state, staking and fees are proven to use `uhjc`, all configured issuance/reward paths are covered by appropriate cap/invariant tests, the custom-module and upgrade extension risks are addressed for the intended Stage 3 scope, policy decisions are explicitly approved or deliberately deferred, and the complete integration suite passes. Do not merge PR #1 until acceptance checks are complete and the user explicitly authorizes the merge.
