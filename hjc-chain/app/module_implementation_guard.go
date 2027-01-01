@@ -1,0 +1,77 @@
+package app
+
+import (
+	"fmt"
+	"reflect"
+
+	"github.com/cosmos/cosmos-sdk/types/module"
+	authmodule "github.com/cosmos/cosmos-sdk/x/auth"
+	vestingmodule "github.com/cosmos/cosmos-sdk/x/auth/vesting"
+	authzmodule "github.com/cosmos/cosmos-sdk/x/authz/module"
+	bankmodule "github.com/cosmos/cosmos-sdk/x/bank"
+	consensusmodule "github.com/cosmos/cosmos-sdk/x/consensus"
+	distrmodule "github.com/cosmos/cosmos-sdk/x/distribution"
+	evidencemodule "github.com/cosmos/cosmos-sdk/x/evidence"
+	feegrantmodule "github.com/cosmos/cosmos-sdk/x/feegrant/module"
+	genutilmodule "github.com/cosmos/cosmos-sdk/x/genutil"
+	govmodule "github.com/cosmos/cosmos-sdk/x/gov"
+	mintmodule "github.com/cosmos/cosmos-sdk/x/mint"
+	slashingmodule "github.com/cosmos/cosmos-sdk/x/slashing"
+	stakingmodule "github.com/cosmos/cosmos-sdk/x/staking"
+	upgrademodule "github.com/cosmos/cosmos-sdk/x/upgrade"
+)
+
+// reviewedHJCModuleTypes binds each approved module name to the concrete
+// Cosmos SDK v0.55.2 AppModule implementation used by HJC. A name-only
+// allowlist is insufficient because an unrelated implementation can claim
+// an approved name and register arbitrary services or lifecycle behavior.
+var reviewedHJCModuleTypes = map[string]reflect.Type{
+	"auth":         reflect.TypeOf(authmodule.AppModule{}),
+	"bank":         reflect.TypeOf(bankmodule.AppModule{}),
+	"consensus":    reflect.TypeOf(consensusmodule.AppModule{}),
+	"distribution": reflect.TypeOf(distrmodule.AppModule{}),
+	"evidence":     reflect.TypeOf(evidencemodule.AppModule{}),
+	"feegrant":     reflect.TypeOf(feegrantmodule.AppModule{}),
+	"genutil":      reflect.TypeOf(genutilmodule.AppModule{}),
+	"gov":          reflect.TypeOf(govmodule.AppModule{}),
+	"mint":         reflect.TypeOf(mintmodule.AppModule{}),
+	"slashing":     reflect.TypeOf(slashingmodule.AppModule{}),
+	"staking":      reflect.TypeOf(stakingmodule.AppModule{}),
+	"upgrade":      reflect.TypeOf(upgrademodule.AppModule{}),
+	"vesting":      reflect.TypeOf(vestingmodule.AppModule{}),
+	"authz":        reflect.TypeOf(authzmodule.AppModule{}),
+}
+
+// validateHJCModuleImplementation rejects a module that impersonates an
+// approved SDK module by returning the same Name() value with another type.
+func validateHJCModuleImplementation(name string, appModule module.AppModule) error {
+	if appModule == nil {
+		return fmt.Errorf("HJC SDK module %q cannot be nil", name)
+	}
+
+	expected, approved := reviewedHJCModuleTypes[name]
+	if !approved {
+		return fmt.Errorf("unapproved HJC SDK module %q", name)
+	}
+	actual := reflect.TypeOf(appModule)
+	if actual != expected {
+		return fmt.Errorf(
+			"HJC SDK module %q has unapproved implementation %T; expected %s",
+			name, appModule, expected,
+		)
+	}
+	return nil
+}
+
+// validateHJCModuleImplementations validates both the complete approved
+// module-name set and each module's concrete SDK implementation type.
+func validateHJCModuleImplementations(modules map[string]module.AppModule) error {
+	names := make([]string, 0, len(modules))
+	for name, appModule := range modules {
+		names = append(names, name)
+		if err := validateHJCModuleImplementation(name, appModule); err != nil {
+			return err
+		}
+	}
+	return validateHJCModuleNames(names)
+}
