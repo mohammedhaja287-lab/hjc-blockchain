@@ -14,7 +14,7 @@ func TestHJCModuleAccountPermissions(t *testing.T) {
 	permissions := HJCModuleAccountPermissions()
 
 	if got := len(permissions); got != 7 {
-		t.Fatalf("expected 6 module-account entries, got %d", got)
+		t.Fatalf("expected 7 module-account entries, got %d", got)
 	}
 
 	if got := permissions[minttypes.ModuleName]; len(got) != 1 || got[0] != authtypes.Minter {
