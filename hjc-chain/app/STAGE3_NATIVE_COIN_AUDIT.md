@@ -2,9 +2,9 @@
 
 Status: **IN PROGRESS — configured SDK supply paths and standard reward/transfer invariants are covered by implementation tests and passing CI. Broader custom-module, upgrade-handler, and production-readiness review remains open.**
 Branch: `stage-3-hjc-native-coin`
-Latest verified CI on the module-allowlist code commit `0b4624ff3b9cd475806477048c2e6e8445e68c24`: push run #289 and PR run #290 both passed all 9 workflow steps.
-- Push: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53214687829
-- Pull request: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53214693720
+Latest verified code CI: commit `58e0ded7e72f0c5994506fdc11d1d87001cbf8c6`, push run #299, passed all 9 workflow steps.
+- Push: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53217290579
+- This is push-CI evidence; it does not claim a separate PR workflow run for this commit.
 Roadmap objective: implement HJC as the chain's native coin.
 
 ## 1. Fixed, approved parameters
@@ -38,7 +38,7 @@ Roadmap objective: implement HJC as the chain's native coin.
 | Staking delegation / unbonding | SDK staking keeper uses the shared bank keeper; delegation/unbonding move existing funds. `TestHJCUnbondingPreservesSupply` checks total supply after unbonding. | Tested |
 | Validator commission withdrawal | Actual SDK distribution keeper moves commission from distribution module account; `TestHJCValidatorCommissionWithdrawalPreservesSupply` checks total supply unchanged. | Tested |
 | Delegator reward withdrawal | Actual SDK distribution keeper moves rewards from distribution module account; `TestHJCDelegatorRewardWithdrawalPreservesSupply` checks total supply unchanged. | Tested |
-| Slashing | Standard staking/slashing flow can burn coins, which reduces supply rather than increasing it. | Source/interface review; no dedicated HJC runtime test recorded |
+| Slashing | `TestHJCValidatorSlashingReducesSupply` invokes the actual SDK staking keeper `Slash` path with the HJC restricted bank keeper; it verifies the expected burn and exact total-supply decrease. | Runtime keeper integration test |
 | Vesting, governance deposits, feegrant, authz | Configured standard modules are wired to the shared bank keeper; ordinary transfers do not create supply. | Wiring/source review |
 | Custom modules and upgrade handlers | Not exhaustively audited. A custom module or upgrade handler is trusted application code and could add an alternate state/supply mutation path if implemented unsafely. | Open |
 
@@ -57,16 +57,15 @@ Runtime keeper-level tests use actual SDK keepers with the HJC restricted bank k
 ## 5. Remaining decisions and production work
 
 1. Complete review of every enabled standard module, custom message/service, and upgrade/migration handler before production. The manager now rejects unreviewed extra modules, but every future allowlist change must include targeted supply-path review and tests.
-2. Review the slashing/burn path with a dedicated runtime supply-decrease test if Stage 3 acceptance requires runtime coverage of all supply-mutating paths.
-3. No initial allocation amounts or recipient categories have been approved. Do not invent recipients or balances.
-4. No long-term inflation, block reward, or issuance schedule has been approved. Do not infer one from the test MintFn or local CI issuance.
-5. CI's local minimum gas price of `0uhjc` and the tested 1 `uhjc` fee are development evidence, not an approved production fee/gas policy.
-6. Production chain ID remains undecided; `hjc-local-1` is development-only.
-7. The module-allowlist hardening commit has passed the complete push and PR CI workflows (runs #289 and #290, all 9 steps each). After this audit-document update, rerun CI and record its results. Stage 3 acceptance remains open until the remaining review is completed and its evidence is recorded. PR #1 must not be merged unless the user explicitly authorizes the merge.
+2. No initial allocation amounts or recipient categories have been approved. Do not invent recipients or balances.
+3. No long-term inflation, block reward, or issuance schedule has been approved. Do not infer one from the test MintFn or local CI issuance.
+4. CI's local minimum gas price of `0uhjc` and the tested 1 `uhjc` fee are development evidence, not an approved production fee/gas policy.
+5. Production chain ID remains undecided; `hjc-local-1` is development-only.
+6. The latest recorded code-validation push run is #299 on commit `58e0ded7e72f0c5994506fdc11d1d87001cbf8c6`; all 9 workflow steps passed. This audit-document correction must itself pass CI before it is considered verified. Stage 3 acceptance remains open until the remaining review is completed and its evidence is recorded. PR #1 must not be merged unless the user explicitly authorizes the merge.
 
 ## 6. CI evidence
 
-The latest code-validation push and PR workflow runs (#289 and #290) completed successfully with all 9 steps passing each:
+The latest code-validation push workflow run (#299) completed successfully with all 9 steps passing:
 - Formatting.
 - Dependency resolution and IAVL recovery.
 - Validator genesis, daemon startup, and restart recovery smoke test.
