@@ -59,7 +59,9 @@ jobs:
           "$hjcd" query staking --help >/dev/null
           "$hjcd" init hjc-ci-smoke --chain-id hjc-local-1 --default-denom uhjc --home "$node_home"
           "$hjcd" keys add validator --keyring-backend test --home "$node_home"
+          "$hjcd" keys add recipient --keyring-backend test --home "$node_home"
           "$hjcd" genesis add-genesis-account validator 1000000000uhjc --keyring-backend test --home "$node_home"
+          "$hjcd" genesis add-genesis-account recipient 1000000uhjc --keyring-backend test --home "$node_home"
           "$hjcd" genesis gentx validator 1000000uhjc --chain-id hjc-local-1 --keyring-backend test --home "$node_home"
           "$hjcd" genesis collect-gentxs --home "$node_home"
           test -s "$node_home/config/genesis.json"
@@ -153,10 +155,23 @@ jobs:
           }
           state_snapshot() {
             local height="$1"
-            local address="$2"
-            query_json balances bank balances "$address" --height "$height"
+            local sender="$2"
+            local recipient="$3"
+            query_json sender-balances bank balances "$sender" --height "$height"
+            query_json recipient-balances bank balances "$recipient" --height "$height"
             query_json supply bank total-supply-of uhjc --height "$height"
             query_json validators staking validators --height "$height"
+          }
+          balance_of() {
+            local height="$1"
+            local address="$2"
+            "$hjcd" query bank balances "$address" --height "$height" --home "$node_home" --node tcp://127.0.0.1:26657 --output json |
+              jq -er '[.balances[]? | select(.denom == "uhjc") | .amount | tonumber] | add // 0'
+          }
+          supply_of() {
+            local height="$1"
+            "$hjcd" query bank total-supply-of uhjc --height "$height" --home "$node_home" --node tcp://127.0.0.1:26657 --output json |
+              jq -er '[.supply[]? | select(.denom == "uhjc") | .amount | tonumber] | add // 0'
           }
 
           start_daemon
@@ -166,26 +181,47 @@ jobs:
           jq -e '.result.node_info.network == "hjc-local-1"' "$node_home/status.json" >/dev/null
           echo "CHECK: validating chain ID"
           validator_address="$("$hjcd" keys show validator -a --keyring-backend test --home "$node_home")"
-          echo "CHECK: validator address resolved"
+          recipient_address="$("$hjcd" keys show recipient -a --keyring-backend test --home "$node_home")"
+          echo "CHECK: validator and recipient addresses resolved"
+          before_sender="$(balance_of "$first_height" "$validator_address")"
+          before_recipient="$(balance_of "$first_height" "$recipient_address")"
+          before_supply="$(supply_of "$first_height")"
           before_app_hash="$(app_hash_at_height "$first_height")"
-          echo "CHECK: querying committed state before restart"
-          state_snapshot "$first_height" "$validator_address" >"$node_home/state-before.json"
-          echo "CHECK: pre-restart state snapshot complete"
+          echo "CHECK: submitting a real HJC bank transfer"
+          tx_output="$("$hjcd" tx bank send "$validator_address" "$recipient_address" 1234uhjc --from validator --keyring-backend test --chain-id hjc-local-1 --node tcp://127.0.0.1:26657 --home "$node_home" --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
+          echo "$tx_output" >"$node_home/transfer-tx.json"
+          tx_code="$(jq -er '.code // 0' "$node_home/transfer-tx.json")"
+          test "$tx_code" = "0"
+          tx_hash="$(jq -er '.txhash' "$node_home/transfer-tx.json")"
+          echo "CHECK: transfer accepted by node: $tx_hash"
+          committed_height="$(wait_for_height "$((first_height + 1))")"
+          after_sender="$(balance_of "$committed_height" "$validator_address")"
+          after_recipient="$(balance_of "$committed_height" "$recipient_address")"
+          after_supply="$(supply_of "$committed_height")"
+          test "$after_recipient" -eq "$((before_recipient + 1234))"
+          test "$after_sender" -lt "$before_sender"
+          test "$after_supply" -eq "$before_supply"
+          echo "PASS: transfer committed; recipient gained 1234 uhjc and sender paid transfer plus fee"
+          echo "PASS: total uhjc supply unchanged at $after_supply"
+          echo "CHECK: snapshotting post-transaction committed state before restart"
+          before_app_hash="$(app_hash_at_height "$committed_height")"
+          state_snapshot "$committed_height" "$validator_address" "$recipient_address" >"$node_home/state-before.json"
+          echo "CHECK: post-transaction state snapshot complete"
           kill -TERM "$daemon_pid"
           wait "$daemon_pid"
           daemon_pid=""
 
           start_daemon
-          recovered_height="$(wait_for_height "$((first_height + 1))")"
-          after_app_hash="$(app_hash_at_height "$first_height")"
-          state_snapshot "$first_height" "$validator_address" >"$node_home/state-after.json"
+          recovered_height="$(wait_for_height "$((committed_height + 1))")"
+          after_app_hash="$(app_hash_at_height "$committed_height")"
+          state_snapshot "$committed_height" "$validator_address" "$recipient_address" >"$node_home/state-after.json"
 
           test "$before_app_hash" = "$after_app_hash"
           diff -u "$node_home/state-before.json" "$node_home/state-after.json"
-          echo "PASS: recovered committed state at height $first_height"
+          echo "PASS: recovered post-transfer committed state at height $committed_height"
           echo "PASS: AppHash unchanged: $before_app_hash"
-          echo "PASS: validator balance, total supply, and validator set unchanged"
-          echo "PASS: daemon restarted and continued block production: $first_height -> $recovered_height"
+          echo "PASS: sender and recipient balances, total supply, and validator set unchanged"
+          echo "PASS: daemon restarted and continued block production: $committed_height -> $recovered_height"
       - name: Test all HJC packages
         run: go test -count=1 ./...
       - name: Vet all HJC packages
