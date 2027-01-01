@@ -14,7 +14,6 @@ import (
 	"github.com/cosmos/cosmos-sdk/server"
 	serverconfig "github.com/cosmos/cosmos-sdk/server/config"
 	servertypes "github.com/cosmos/cosmos-sdk/server/types"
-	"github.com/cosmos/cosmos-sdk/types/module"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	genutilcli "github.com/cosmos/cosmos-sdk/x/genutil/client/cli"
 	"github.com/spf13/cast"
@@ -147,5 +146,3 @@ func exportApp(
 	return hjc.ExportAppStateAndValidators(false, jailAllowedAddrs, modulesToExport)
 }
 
-// Compile-time guard for the module basic manager used by the init command.
-var _ module.BasicManager = (module.BasicManager)(nil)
