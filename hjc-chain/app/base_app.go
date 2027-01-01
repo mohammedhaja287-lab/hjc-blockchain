@@ -48,6 +48,10 @@ func newHJCBaseAppWithEncoding(
 		return nil, EncodingConfig{}, nil, fmt.Errorf("validate HJC store keys: %w", err)
 	}
 
+	// Keep IAVL's fast-node migration disabled until HJC has a dedicated,
+	// restart-tested migration procedure. This avoids changing store layout
+	// during initial validator startup.
+	baseAppOptions = append(baseAppOptions, baseapp.SetIAVLDisableFastNode(true))
 	baseApp := baseapp.NewBaseApp(
 		ChainName,
 		logger,
