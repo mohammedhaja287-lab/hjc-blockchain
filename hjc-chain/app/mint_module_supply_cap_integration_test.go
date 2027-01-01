@@ -32,9 +32,11 @@ func TestHJCMintModuleBeginBlockRespectsSupplyCap(t *testing.T) {
 	}
 
 	mintAccount := authtypes.NewEmptyModuleAccount(minttypes.ModuleName, authtypes.Minter)
-	core.AccountKeeper.SetModuleAccount(ctx, core.AccountKeeper.NewAccount(ctx, mintAccount).(authtypes.ModuleAccountI))
+	core.AccountKeeper.NewAccount(ctx, mintAccount)
+	core.AccountKeeper.SetModuleAccount(ctx, mintAccount)
 	feeCollectorAccount := authtypes.NewEmptyModuleAccount(authtypes.FeeCollectorName)
-	core.AccountKeeper.SetModuleAccount(ctx, core.AccountKeeper.NewAccount(ctx, feeCollectorAccount).(authtypes.ModuleAccountI))
+	core.AccountKeeper.NewAccount(ctx, feeCollectorAccount)
+	core.AccountKeeper.SetModuleAccount(ctx, feeCollectorAccount)
 
 	mintKeeper := mintkeeper.NewKeeper(
 		encoding.Codec,
