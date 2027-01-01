@@ -135,7 +135,7 @@ jobs:
             local output="$node_home/tx-$tx_hash.json"
             local errors="$node_home/tx-$tx_hash.stderr"
             for attempt in $(seq 1 60); do
-              if "$hjcd" query tx "$tx_hash" --home "$node_home" --node tcp://127.0.0.1:26657 --output json >"$output" 2>"$errors"; then
+              if "$hjcd" query tx "$tx_hash" --home "$node_home" --output json >"$output" 2>"$errors"; then
                 local code
                 code="$(jq -r '.tx_response.code // empty' "$output")"
                 if [[ "$code" =~ ^[0-9]+$ ]]; then
