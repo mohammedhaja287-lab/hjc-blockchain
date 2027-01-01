@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	abci "github.com/cometbft/cometbft/abci/types"
 	"github.com/cosmos/cosmos-sdk/codec"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	"github.com/cosmos/cosmos-sdk/types/module"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 )
 
@@ -15,11 +17,11 @@ type initTestModuleManager struct {
 	initCalled bool
 }
 
-func (m *initTestModuleManager) GetVersionMap() map[string]uint64 {
+func (m *initTestModuleManager) GetVersionMap() module.VersionMap {
 	return map[string]uint64{"auth": 1}
 }
 
-func (m *initTestModuleManager) InitGenesis(_ sdk.Context, _ codec.Codec, _ map[string]json.RawMessage) (*abci.ResponseInitChain, error) {
+func (m *initTestModuleManager) InitGenesis(_ sdk.Context, _ codec.JSONCodec, _ map[string]json.RawMessage) (*abci.ResponseInitChain, error) {
 	m.initCalled = true
 	return &abci.ResponseInitChain{}, nil
 }
@@ -28,7 +30,7 @@ type initTestUpgradeKeeper struct {
 	called bool
 }
 
-func (k *initTestUpgradeKeeper) SetModuleVersionMap(_ sdk.Context, _ map[string]uint64) error {
+func (k *initTestUpgradeKeeper) SetModuleVersionMap(_ context.Context, _ module.VersionMap) error {
 	k.called = true
 	return nil
 }
