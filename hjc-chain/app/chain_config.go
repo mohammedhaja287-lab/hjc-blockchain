@@ -22,7 +22,7 @@ const (
 	DisplayDenomExponent uint32 = 6
 
 	// MaxSupplyBaseUnits is 21,000,000 HJC expressed in uhjc.
-	// This is a configuration constant only; consensus enforcement must
-	// be implemented in the HJC supply/module logic before launch.
+	// Genesis validation and the restricted bank keeper enforce this cap
+	// across initial allocation and all bank-keeper mint operations.
 	MaxSupplyBaseUnits int64 = 21_000_000_000_000
 )
