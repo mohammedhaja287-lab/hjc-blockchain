@@ -11,6 +11,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/client"
 	"github.com/cosmos/cosmos-sdk/client/config"
 	"github.com/cosmos/cosmos-sdk/client/flags"
+	"github.com/cosmos/cosmos-sdk/client/keys"
 	"github.com/cosmos/cosmos-sdk/server"
 	servertypes "github.com/cosmos/cosmos-sdk/server/types"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
@@ -79,8 +80,12 @@ func NewRootCmd() *cobra.Command {
 		},
 	}
 
-	rootCmd.AddCommand(genutilcli.InitCmd(tempApp.BasicModuleManager, DefaultNodeHome))
-	rootCmd.AddCommand(server.StatusCommand())
+	rootCmd.AddCommand(
+		genutilcli.InitCmd(tempApp.BasicModuleManager, DefaultNodeHome),
+		genutilcli.Commands(encoding.TxConfig, tempApp.BasicModuleManager, DefaultNodeHome),
+		keys.Commands(),
+		server.StatusCommand(),
+	)
 	server.AddCommandsWithStartCmdOptions(
 		rootCmd,
 		DefaultNodeHome,
