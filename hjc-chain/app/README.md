@@ -21,9 +21,7 @@ prototype remains at the module root and is not replaced by this scaffold.
 
 ## Implementation status
 
-The constants and validation helpers are foundation code, not a working chain.
-The maximum supply is not yet consensus-enforced. Do not launch a network or
-fund accounts on the basis of these helpers.
+The constants, validation helpers, and BaseApp storage foundation are not yet a working chain. NewHJCBaseApp mounts the configured stores and streaming services, but it does not construct keepers or register module message services. The maximum supply is not yet consensus-enforced. Do not launch a network or fund accounts on the basis of this scaffold.
 
 ## SDK application architecture
 
@@ -36,8 +34,10 @@ another SDK release.
 
 The implementation sequence is:
 
-1. Add HJC's application constructor, codecs, KV stores, keepers, module
-   manager, service registration, ante/post handlers, and genesis lifecycle.
+1. BaseApp, codecs, KV-store keys, deterministic store mounting, and streaming
+   service registration are scaffolded. Still required: account/bank/staking/
+   mint/distribution/slashing/governance/upgrade keepers, module manager,
+   message services, ante/post handlers, and genesis lifecycle.
 2. Install the HJC mint restriction on the actual bank keeper and audit every
    supply-changing path, including minting and module-account operations.
 3. Validate aggregate bank genesis balances and total supply before genesis
