@@ -22,9 +22,9 @@ import (
 )
 
 // reviewedHJCModuleTypes binds each approved module name to the concrete
-// Cosmos SDK v0.55.2 AppModule implementation used by HJC. A name-only
-// allowlist is insufficient because an unrelated implementation can claim
-// an approved name and register arbitrary services or lifecycle behavior.
+// Cosmos SDK v0.55.2 implementation used by HJC. Genutil is represented by
+// the SDK's GenesisOnlyAppModule wrapper; its inner AppModuleGenesis type is
+// checked against this entry.
 var reviewedHJCModuleTypes = map[string]reflect.Type{
 	"auth":         reflect.TypeOf(authmodule.AppModule{}),
 	"bank":         reflect.TypeOf(bankmodule.AppModule{}),
@@ -53,6 +53,21 @@ func validateHJCModuleImplementation(name string, appModule module.AppModule) er
 	if !approved {
 		return fmt.Errorf("unapproved HJC SDK module %q", name)
 	}
+
+	// Cosmos SDK v0.55.2 intentionally wraps genutil's genesis-only
+	// implementation in this concrete adapter. Verify both the adapter and
+	// its inner implementation rather than accepting a name-only match.
+	if name == "genutil" {
+		wrapper, ok := appModule.(module.GenesisOnlyAppModule)
+		if !ok {
+			return fmt.Errorf("HJC SDK module %q has unapproved implementation %T; expected module.GenesisOnlyAppModule", name, appModule)
+		}
+		if actual := reflect.TypeOf(wrapper.AppModuleGenesis); actual != expected {
+			return fmt.Errorf("HJC SDK module %q has unapproved wrapped implementation %T; expected %s", name, wrapper.AppModuleGenesis, expected)
+		}
+		return nil
+	}
+
 	actual := reflect.TypeOf(appModule)
 	if actual != expected {
 		return fmt.Errorf(
