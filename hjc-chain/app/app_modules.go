@@ -31,11 +31,11 @@ func (app *HJCApp) InitializeHJCModules() error {
 	if app.ModuleManager != nil {
 		return fmt.Errorf("HJC modules are already initialized")
 	}
-	if app.StakingKeeper == nil || app.UpgradeKeeper == nil ||
-		app.MintKeeper == nil || app.DistributionKeeper == nil ||
-		app.SlashingKeeper == nil || app.GovKeeper == nil ||
-		app.EvidenceKeeper == nil || app.FeeGrantKeeper == nil ||
-		app.AuthzKeeper == nil {
+	// StakingKeeper and UpgradeKeeper are pointers and provide reliable
+	// initialization sentinels. The other SDK keeper types are value structs,
+	// so comparing them with nil is invalid; their constructors run together
+	// in InitializeHJCModuleKeepers.
+	if app.StakingKeeper == nil || app.UpgradeKeeper == nil {
 		return fmt.Errorf("initialize all HJC module keepers before constructing modules")
 	}
 	if app.Encoding.Codec == nil || app.Encoding.TxConfig == nil ||
