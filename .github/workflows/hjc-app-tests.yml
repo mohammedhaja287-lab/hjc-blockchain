@@ -33,9 +33,11 @@ jobs:
           printf "Files requiring gofmt:\n%s\n" "$files"
           test -z "$files"
       - name: Resolve Go dependencies
-        run: go mod tidy
-      - name: Verify empty IAVL root persistence across database reopen
-        run: go test -count=1 -v ./app -run '^TestGoLevelDBPreservesEmptyIAVLRootAfterReopen          set -euo pipefail
+        run: |
+          go mod tidy
+          go test -count=1 -v ./app -run '^TestGoLevelDBPreservesEmptyIAVLRootAfterReopen      - name: Smoke-test validator genesis, daemon startup, and restart recovery
+        run: |
+          set -euo pipefail
           node_home="$(mktemp -d)"
           daemon_pid=""
           cleanup() {
