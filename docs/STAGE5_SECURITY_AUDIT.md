@@ -122,3 +122,18 @@ The application constructor and module wiring were inspected at PR head `ce53276
 6. Verify CheckTx/FinalizeBlock behavior for duplicate transaction delivery and restart/replay scenarios against the pinned SDK/CometBFT versions.
 
 **Disposition:** SDK ante-handler installation: **SOURCE REVIEW PASS**. Successful transfer/fee smoke test: **HISTORICAL INTEGRATION TEST PASS** (run #180). Adversarial signature, signer authorization, sequence/replay, feegrant, and signature-gas rejection tests: **REVIEW / NOT VERIFIED**. Do not mark application transaction security as passed until the negative-path tests run on the current branch and their CI results are recorded.
+
+
+## Transaction authorization test progress (2027-01-02)
+
+A focused regression assertion was added to
+`hjc-chain/app/app_integration_test.go`: construction of the complete HJC
+application must expose a non-nil SDK `BaseApp.AnteHandler()`. This protects
+against accidentally removing the standard authentication/fee ante pipeline.
+The change is commit `707de19`; its CI result must be checked before this
+assertion is counted as passed.
+
+This is a wiring regression test only. It does **not** yet exercise valid or
+invalid signed transactions, wrong signers, malformed signatures, sequence
+replay, fee insufficiency, feegrant edge cases, signature gas exhaustion, or
+CheckTx/FinalizeBlock replay behavior. Those remain **REVIEW / NOT VERIFIED**.
