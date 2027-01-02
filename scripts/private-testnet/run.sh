@@ -450,6 +450,8 @@ for attempt in $(seq 1 180); do
 done
 restored_height="$(node_height 0)"
 (( restored_height >= backup_height )) || fail "restored validator 0 did not recover to backup height $backup_height"
+restored_backup_hash="$(app_hash_at 0 "$backup_height")"
+[[ "$restored_backup_hash" == "$backup_app_hash" ]] || fail "restored validator AppHash at backup height differs from pre-backup state"
 restore_common="$(common_height)"
 restore_reference_hash="$(app_hash_at 1 "$restore_common")"
 for i in 0 2 3; do
