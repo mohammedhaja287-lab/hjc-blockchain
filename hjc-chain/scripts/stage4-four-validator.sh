@@ -215,18 +215,8 @@ for i in 0 1 2 3; do
 done
 sed -i -E "s#^persistent_peers = \\".*\\"#persistent_peers = \\"$fifth_peers\\"#" "$fifth_cfg"
 sed -i -E "/^\\[statesync\\]/,/^\\[/{s/^enable = false$/enable = true/;s#^rpc_servers = \\".*\\"#rpc_servers = \\"$rpc_servers\\"#;s/^trust_height = .*/trust_height = $trust_height/;s/^trust_hash = \\".*\\"/trust_hash = \\"$trust_hash\\"/}" "$fifth_cfg"
-grep -A8 '^\\[statesync\\]' "$fifth_cfg" >"$EVIDENCE/fifth-state-sync-config.txt"
-grep -q '^enable = true
-PASS: four independent validator homes and unique validator/P2P keys
-PASS: one shared genesis containing four gentxs
-PASS: four nodes started with unique RPC/P2P ports and explicit persistent peers
-PASS: all nodes report chain ID $CHAIN_ID and common block height $common_height
-PASS: block IDs and AppHashes match at height $common_height
-PASS: transfer $txhash committed and queried successfully on all four nodes
-NOT VERIFIED: actual CometBFT snapshot creation and clean fifth-node state-sync recovery
-EOF
-cat "$EVIDENCE/result.txt"
- "$EVIDENCE/fifth-state-sync-config.txt" || fail "state sync not enabled on fifth node"
+grep -F -A8 '[statesync]' "$fifth_cfg" >"$EVIDENCE/fifth-state-sync-config.txt"
+grep -q '^enable = true$' "$EVIDENCE/fifth-state-sync-config.txt" || fail "state sync not enabled on fifth node"
 grep -q "trust_height = $trust_height" "$EVIDENCE/fifth-state-sync-config.txt" || fail "fifth node trust height not configured"
 grep -q "trust_hash = \\"$trust_hash\\"" "$EVIDENCE/fifth-state-sync-config.txt" || fail "fifth node trust hash not configured"
 
@@ -289,6 +279,8 @@ PASS: four nodes started with unique RPC/P2P ports and explicit persistent peers
 PASS: all nodes report chain ID $CHAIN_ID and common block height $common_height
 PASS: block IDs and AppHashes match at height $common_height
 PASS: transfer $txhash committed and queried successfully on all four nodes
-NOT VERIFIED: actual CometBFT snapshot creation and clean fifth-node state-sync recovery
+PASS: CometBFT state-sync restored a clean fifth node from a peer snapshot and caught up to the source network
+PASS: restored block IDs and AppHashes match all four source validators at height $common_recovery_height
+PASS: restored recipient balances, total supply and validator state match the source at height $common_recovery_height
 EOF
 cat "$EVIDENCE/result.txt"
