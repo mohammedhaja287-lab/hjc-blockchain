@@ -7,6 +7,9 @@ import (
 	sdkmath "cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
+	mintkeeper "github.com/cosmos/cosmos-sdk/x/mint/keeper"
+	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
+	stakingkeeper "github.com/cosmos/cosmos-sdk/x/staking/keeper"
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 )
 
@@ -32,6 +35,40 @@ func NewHJCBankSupplyInvariant(bankKeeper HJCBankSupplyReader) HJCPostMigrationI
 			return fmt.Errorf("HJC bank keeper returned supply denom %q; expected %q", supply.Denom, BaseDenom)
 		}
 		return ValidateHJCSupplyInvariant(supply.Amount)
+	}
+}
+
+// NewHJCNativeDenomInvariant checks the live staking and mint parameters
+// after migrations. It prevents an upgrade from changing HJC's native denom or
+// removing the SDK mint module's secondary supply ceiling.
+func NewHJCNativeDenomInvariant(
+	stakingKeeper *stakingkeeper.Keeper,
+	mintKeeper mintkeeper.Keeper,
+) HJCPostMigrationInvariant {
+	return func(ctx context.Context, _ module.VersionMap) error {
+		if stakingKeeper == nil {
+			return fmt.Errorf("HJC staking keeper is required for the native denomination invariant")
+		}
+		stakingParams, err := stakingKeeper.GetParams(ctx)
+		if err != nil {
+			return fmt.Errorf("read HJC staking parameters after migration: %w", err)
+		}
+		if stakingParams.BondDenom != BaseDenom {
+			return fmt.Errorf("HJC staking bond denomination after migration is %q; expected %q", stakingParams.BondDenom, BaseDenom)
+		}
+
+		mintParams, err := mintKeeper.Params.Get(ctx)
+		if err != nil {
+			return fmt.Errorf("read HJC mint parameters after migration: %w", err)
+		}
+		if mintParams.MintDenom != BaseDenom {
+			return fmt.Errorf("HJC mint denomination after migration is %q; expected %q", mintParams.MintDenom, BaseDenom)
+		}
+		maximum := sdkmath.NewInt(MaxSupplyBaseUnits)
+		if mintParams.MaxSupply.IsNil() || !mintParams.MaxSupply.Equal(maximum) {
+			return fmt.Errorf("HJC mint maximum supply after migration must remain %s uhjc", maximum)
+		}
+		return nil
 	}
 }
 
