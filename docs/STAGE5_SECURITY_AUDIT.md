@@ -6,7 +6,7 @@ Pull request: #4 — Stage 5 encrypted legacy wallet storage and prototype isola
 
 ## Scope and evidence
 
-This is a source-level interim review, not a production security certification. GitHub Actions run 53313134884 completed successfully for PR head `ce60eac82f724f20c85a87dd4bcbe6f656e07e4a`. Its job passed formatting, IAVL recovery tests, module verification, validator startup/restart smoke tests, four-validator integration, full tests, race tests, vet, and build.
+This is a source-level interim review, not a production security certification. GitHub Actions run `53326354068` (workflow run #565) completed successfully for commit `81ce7dbb9a3dda433a183332bcf677fc161a64b4`. All 15 workflow steps passed, including formatting, committed dependency/IAVL checks, validator genesis/startup/restart recovery, the four-validator integration harness, full HJC package tests, race tests, `go vet`, and build. This run also verifies the newly added wallet write/close/rename/directory-sync failure-injection tests.
 
 The dependency manifest is present in the inspected branch: `hjc-chain/go.sum` exists (blob `9793194d2d41efec1241d86c187f827b29d5a47b`). The previous review statement that this file was missing was stale and is corrected here. CI is being tightened to require both committed manifests and fail if `go mod tidy` modifies either one.
 
@@ -27,18 +27,18 @@ The dependency manifest is present in the inspected branch: `hjc-chain/go.sum` e
 2. **Write-failure safety:** Deterministic write, close, rename, and directory-sync failure-injection tests have now been added. They assert that write, close, and rename failures preserve the previous wallet, while a directory-sync failure returns an error after the replacement is already visible. These tests are pending CI execution; do not count them as passed until the new run completes.
 3. **Production validator key custody:** This encrypted legacy wallet is not the CometBFT validator signing-key lifecycle. Audit keyring backend selection, file permissions, backups, key rotation, remote signer/HSM options, and operational recovery separately.
 4. **Peer and transport security:** Audit peer authentication, secure transport configuration, firewall policy, and validator admission controls separately.
-5. **Application-level security:** Independently verify consensus-enforced maximum supply, transaction authorization/ante handling, replay protection, and state persistence/recovery on the Cosmos SDK application path. Do not use the disabled legacy prototype as evidence for these controls.
+5. **Application-level security:** Source inspection confirms the production core-keeper constructor wraps the bank keeper with `EnforceHJCSupplyCap`, and the same restricted bank keeper is passed to staking, mint, distribution, governance, and other bank-using modules. The mint keeper is configured with `HJCNoAutomaticMintFn`. A production-constructor integration test verifies minting exactly to the cap succeeds and minting above it is rejected without changing supply. Genesis validation code checks bank supply, staking denomination, mint denomination, and mint maximum; however, the complete genesis-validation invocation path, transaction ante/authorization/replay protections, and all state-recovery failure modes still require end-to-end verification. Do not infer these controls from the disabled legacy prototype.
 
 ## Interim disposition
 
 - Encrypted legacy wallet source and existing CI coverage: **PASS for the inspected PR head; independent security review still required**.
 - Legacy executable isolation: **PASS for source/CI checks**.
-- Committed dependency checksum baseline: **PRESENT; reproducibility enforcement added to CI, pending a new successful run**.
+- Committed dependency checksum baseline and reproducibility enforcement: **PASS in CI run #565**.
 - Password/recovery operational guidance: **DOCUMENTED; code-level password-memory limitation remains REVIEW**.
-- Deterministic write/close/rename/directory-sync failure tests: **IMPLEMENTED; CI VERIFICATION PENDING**.
+- Deterministic write/close/rename/directory-sync failure tests: **PASS in CI run #565**.
 - Production validator key management: **REVIEW**.
 - Peer/network security: **REVIEW**.
-- Cosmos SDK application-level security: **REVIEW**.
+- Cosmos SDK supply-cap wiring: **SOURCE REVIEW PASS + integration test PASS**; complete genesis-validation invocation, ante/authorization/replay, and recovery review: **REVIEW**.
 - Overall Stage 5: **NOT YET VERIFIED**.
 
-Keep PR #4 in draft and do not describe HJC as production-ready. Complete the remaining reviews and obtain a successful CI run for the tightened dependency check before Stage 5 acceptance.
+Keep PR #4 in draft and do not describe HJC as production-ready. Complete the remaining reviews before Stage 5 acceptance. CI run #565 has verified the tightened dependency check and wallet failure-injection tests, but CI success alone does not establish production security.
