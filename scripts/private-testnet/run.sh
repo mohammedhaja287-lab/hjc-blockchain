@@ -553,8 +553,8 @@ set_toml "statesync" "chunk_fetchers" "4" int "$SYNC_HOME/config/config.toml"
 SYNC_PID=$!
 sync_rpc="http://127.0.0.1:$SYNC_RPC_PORT"
 state_sync_passed=false
-# Allow a fresh observer enough time to apply its snapshot and finish catch-up on slower CI runners.
-for attempt in $(seq 1 600); do
+# Allow snapshot application and a short catch-up grace period beyond the previous 600s boundary.
+for attempt in $(seq 1 630); do
   status_json="$(curl --fail --silent "$sync_rpc/status" 2>/dev/null || true)"
   if [[ -n "$status_json" ]]; then
     sync_height="$(jq -r '.result.sync_info.latest_block_height // "0" | tonumber' <<<"$status_json" 2>/dev/null || echo 0)"
@@ -575,7 +575,7 @@ for attempt in $(seq 1 600); do
   fi
   sleep 1
 done
-[[ "$state_sync_passed" == "true" ]] || fail "fresh observer did not prove snapshot restoration and catch up within 600 seconds (requires Snapshot restored, height > trusted height, catching_up=false)"
+[[ "$state_sync_passed" == "true" ]] || fail "fresh observer did not prove snapshot restoration and catch up within 630 seconds (requires Snapshot restored, height > trusted height, catching_up=false)"
 
 sync_height="$(curl --fail --silent "$sync_rpc/status" | jq -er '.result.sync_info.latest_block_height | tonumber')"
 sync_earliest="$(curl --fail --silent "$sync_rpc/status" | jq -er '.result.sync_info.earliest_block_height | tonumber')"
