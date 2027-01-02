@@ -4,6 +4,11 @@ set -Eeuo pipefail
 CHAIN_ID="${HJC_TESTNET_CHAIN_ID:-hjc-testnet-1}"
 VALIDATORS=4
 TARGET_HEIGHT="${HJC_TESTNET_TARGET_HEIGHT:-6}"
+[[ "$CHAIN_ID" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$ ]] || { echo "Invalid HJC_TESTNET_CHAIN_ID: $CHAIN_ID" >&2; exit 2; }
+[[ "$TARGET_HEIGHT" =~ ^[1-9][0-9]*$ ]] || { echo "HJC_TESTNET_TARGET_HEIGHT must be a positive integer" >&2; exit 2; }
+for dependency in curl jq tar sha256sum; do
+  command -v "$dependency" >/dev/null 2>&1 || { echo "Missing required command: $dependency" >&2; exit 2; }
+done
 if [[ -n "${HJC_TESTNET_HOME:-}" ]]; then
   ROOT="$HJC_TESTNET_HOME"
   ROOT_IS_TEMP=false
@@ -240,7 +245,7 @@ fi
 tmp_genesis="${HOMES[0]}/config/genesis.json.tmp"
 jq '.consensus_params.block.max_bytes = "4194304"' "${HOMES[0]}/config/genesis.json" >"$tmp_genesis"
 mv "$tmp_genesis" "${HOMES[0]}/config/genesis.json"
-jq -e '.chain_id == "hjc-testnet-1" and (.app_state.genutil.gen_txs | length) == 4 and .app_state.staking.params.bond_denom == "uhjc" and .app_state.mint.params.mint_denom == "uhjc" and .app_state.mint.params.max_supply == "21000000000000" and (.consensus_params.block.max_bytes | tostring) == "4194304"' "${HOMES[0]}/config/genesis.json" >/dev/null ||
+jq -e --arg chain "$CHAIN_ID" '.chain_id == $chain and (.app_state.genutil.gen_txs | length) == 4 and .app_state.staking.params.bond_denom == "uhjc" and .app_state.mint.params.mint_denom == "uhjc" and .app_state.mint.params.max_supply == "21000000000000" and (.consensus_params.block.max_bytes | tostring) == "4194304"' "${HOMES[0]}/config/genesis.json" >/dev/null ||
   fail "generated testnet genesis failed HJC invariant checks"
 
 for i in $(seq 1 $((VALIDATORS - 1))); do
@@ -418,4 +423,41 @@ for i in $(seq 1 $((VALIDATORS - 1))); do
   [[ "$hash" == "$reference_hash" ]] || fail "post-recovery AppHash mismatch at node $i"
 done
 echo "PASS: validator 3 rejoined, all peer links reconnected, and all four validators converged at height $recovered_common"
+
+# Verify a cold backup/restore of a validator's application and CometBFT data.
+# Stop cleanly before copying: live LevelDB/IAVL directories must never be
+# copied as if they were an atomic backup while the process is writing.
+backup_height="$(common_height)"
+backup_app_hash="$(app_hash_at 0 "$backup_height")"
+stop_node 0
+backup_file="$ROOT/validator0-data-backup.tar.gz"
+tar -C "${HOMES[0]}" -czf "$backup_file" data
+backup_checksum="$(sha256sum "$backup_file" | awk '{print $1}')"
+[[ -s "$backup_file" ]] || fail "validator 0 backup archive is empty"
+rm -rf "${HOMES[0]}/data"
+mkdir -p "${HOMES[0]}/data"
+tar -C "${HOMES[0]}" -xzf "$backup_file"
+restored_checksum="$(sha256sum "$backup_file" | awk '{print $1}')"
+[[ "$restored_checksum" == "$backup_checksum" ]] || fail "backup archive checksum changed"
+[[ -d "${HOMES[0]}/data" ]] || fail "validator 0 data directory was not restored"
+start_node 0
+for attempt in $(seq 1 180); do
+  restored_height="$(node_height 0 2>/dev/null || echo 0)"
+  if (( restored_height >= backup_height )); then
+    break
+  fi
+  sleep 1
+done
+restored_height="$(node_height 0)"
+(( restored_height >= backup_height )) || fail "restored validator 0 did not recover to backup height $backup_height"
+restore_common="$(common_height)"
+restore_reference_hash="$(app_hash_at 1 "$restore_common")"
+for i in 0 2 3; do
+  hash="$(app_hash_at "$i" "$restore_common")"
+  [[ "$hash" == "$restore_reference_hash" ]] || fail "network AppHash mismatch after backup restore at node $i"
+done
+restored_hash="$(app_hash_at 0 "$restore_common")"
+[[ "$restored_hash" == "$restore_reference_hash" ]] || fail "restored validator AppHash mismatch after catch-up"
+echo "PASS: validator 0 cold backup restored (sha256 $backup_checksum) and rejoined at height $restore_common with matching AppHash"
+
 echo "PASS: private testnet uses loopback RPC/P2P, persistent peers, 5s commit timeout, and 4 MiB max block bytes"
