@@ -128,7 +128,7 @@ done
 common_height=0
 for i in 0 1 2 3; do
   h="$(jq -r '.result.sync_info.latest_block_height' "$EVIDENCE/status-$i.json")"
-  (( h > common_height )) && common_height="$h"
+  if (( common_height == 0 || h < common_height )); then common_height="$h"; fi
 done
 for i in 0 1 2 3; do
   rpc="${RPC_PORTS[$i]}"
@@ -139,6 +139,14 @@ for i in 0 1 2 3; do
 done
 [[ "$(sort -u "$EVIDENCE/block-ids.txt" | wc -l)" -eq 1 ]] || fail "block IDs differ at common height $common_height"
 [[ "$(sort -u "$EVIDENCE/app-hashes.txt" | wc -l)" -eq 1 ]] || fail "AppHashes differ at common height $common_height"
+
+# Record recipient balances at the shared height before submitting.
+declare -a BALANCES_BEFORE
+for i in 0 1 2 3; do
+  rpc="${RPC_PORTS[$i]}"
+  "$HJCD" query bank balances "${ADDRESSES[1]}" --height "$common_height" --home "${HOMES[$i]}" --node "tcp://127.0.0.1:$rpc" --output json >"$EVIDENCE/balances-before-$i.json"
+  BALANCES_BEFORE[$i]="$(jq -er '[.balances[]? | select(.denom == "uhjc") | .amount | tonumber] | add // 0' "$EVIDENCE/balances-before-$i.json")"
+done
 
 # Submit one real transfer and require the same successful committed result
 # and recipient balance from each independent RPC endpoint.
@@ -160,8 +168,10 @@ for i in 0 1 2 3; do
     sleep 1
   done
   [[ "$found" -eq 1 ]] || fail "node $i did not index committed transfer"
-  "$HJCD" query bank balances "${ADDRESSES[1]}" --home "${HOMES[$i]}" --node "tcp://127.0.0.1:$rpc" --output json >"$EVIDENCE/balances-$i.json"
-  jq -e 'any(.balances[]; .denom == "uhjc" and (.amount | tonumber) >= 1001234)' "$EVIDENCE/balances-$i.json" >/dev/null || fail "recipient balance not visible on node $i"
+  tx_height="$(jq -er '.result.height' "$EVIDENCE/tx-$i.json")"
+  "$HJCD" query bank balances "${ADDRESSES[1]}" --height "$tx_height" --home "${HOMES[$i]}" --node "tcp://127.0.0.1:$rpc" --output json >"$EVIDENCE/balances-$i.json"
+  expected="$((BALANCES_BEFORE[$i] + 1234))"
+  jq -e --argjson expected "$expected" '([.balances[]? | select(.denom == "uhjc") | .amount | tonumber] | add // 0) == $expected' "$EVIDENCE/balances-$i.json" >/dev/null || fail "recipient balance did not increase by 1234 uhjc on node $i"
 done
 
 cat >"$EVIDENCE/result.txt" <<EOF
