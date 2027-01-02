@@ -554,7 +554,12 @@ for attempt in $(seq 1 240); do
     sync_height="$(jq -r '.result.sync_info.latest_block_height // "0" | tonumber' <<<"$status_json" 2>/dev/null || echo 0)"
     sync_earliest="$(jq -r '.result.sync_info.earliest_block_height // "0" | tonumber' <<<"$status_json" 2>/dev/null || echo 0)"
     sync_catching_up="$(jq -r '.result.sync_info.catching_up // true' <<<"$status_json")"
-    if (( sync_height > sync_trust_height && sync_earliest > 1 )) && [[ "$sync_catching_up" == "false" ]]; then
+    # A state-synced node may report an earliest block height that is not
+    # useful as proof of snapshot restoration. Require CometBFT's explicit
+    # successful snapshot-restore event, then verify it caught up past trust.
+    if (( sync_height > sync_trust_height )) &&
+      [[ "$sync_catching_up" == "false" ]] &&
+      grep -Eiq 'snapshot restored|restored snapshot' "$ROOT/state-sync.log"; then
       state_sync_passed=true
       break
     fi
@@ -564,7 +569,7 @@ for attempt in $(seq 1 240); do
   fi
   sleep 1
 done
-[[ "$state_sync_passed" == "true" ]] || fail "fresh observer did not complete state-sync bootstrap (requires height > trusted height, earliest height > 1, catching_up=false)"
+[[ "$state_sync_passed" == "true" ]] || fail "fresh observer did not prove snapshot restoration and catch up past trusted height (requires explicit snapshot-restored log event, height > trusted height, catching_up=false)"
 
 sync_height="$(curl --fail --silent "$sync_rpc/status" | jq -er '.result.sync_info.latest_block_height | tonumber')"
 sync_earliest="$(curl --fail --silent "$sync_rpc/status" | jq -er '.result.sync_info.earliest_block_height | tonumber')"
