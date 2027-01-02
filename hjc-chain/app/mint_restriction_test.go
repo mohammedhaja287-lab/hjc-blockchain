@@ -11,9 +11,9 @@ import (
 func TestHJCMintingRestriction(t *testing.T) {
 	ctx := context.Background()
 	tests := []struct {
-		name    string
-		current int64
-		mint    int64
+		name           string
+		current        int64
+		mint           int64
 		denom          string
 		wantErr        bool
 		wantErrContain string
