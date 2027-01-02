@@ -266,6 +266,10 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
   set_toml "consensus" "timeout_commit" "5s" string "${HOMES[$i]}/config/config.toml"
   set_toml "grpc" "address" "127.0.0.1:${GRPC_PORTS[$i]}" string "${HOMES[$i]}/config/app.toml"
   set_toml "api" "enable" "false" bool "${HOMES[$i]}/config/app.toml"
+  # SDK v0.55.2 wires BaseApp snapshot support through server.DefaultBaseappOptions;
+  # snapshots are disabled by default until the app.toml interval is non-zero.
+  set_toml "state-sync" "snapshot-interval" "2" int "${HOMES[$i]}/config/app.toml"
+  set_toml "state-sync" "snapshot-keep-recent" "3" int "${HOMES[$i]}/config/app.toml"
 done
 
 for i in $(seq 0 $((VALIDATORS - 1))); do
