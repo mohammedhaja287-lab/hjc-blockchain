@@ -33,7 +33,7 @@ func (app *HJCApp) initializeHJCModules() error {
 	// initialization sentinels. The other SDK keeper types are value structs,
 	// so comparing them with nil is invalid; their constructors run together
 	// in InitializeHJCModuleKeepers.
-	if app.StakingKeeper == nil || app.UpgradeKeeper == nil {
+	if app.StakingKeeper == nil || app.upgradeKeeper == nil {
 		return fmt.Errorf("initialize all HJC module keepers before constructing modules")
 	}
 	if app.Encoding.Codec == nil || app.Encoding.TxConfig == nil ||
@@ -52,7 +52,7 @@ func (app *HJCApp) initializeHJCModules() error {
 		slashing.NewAppModule(app.Encoding.Codec, app.SlashingKeeper, app.AccountKeeper, app.BankKeeper, app.StakingKeeper, app.Encoding.InterfaceRegistry),
 		distribution.NewAppModule(app.Encoding.Codec, app.DistributionKeeper, app.AccountKeeper, app.BankKeeper, app.StakingKeeper),
 		newHJCStakingAppModule(app.Encoding.Codec, app.StakingKeeper, app.AccountKeeper, app.BankKeeper),
-		upgrade.NewAppModule(app.UpgradeKeeper, app.AccountKeeper.AddressCodec()),
+		upgrade.NewAppModule(app.upgradeKeeper, app.AccountKeeper.AddressCodec()),
 		evidence.NewAppModule(app.EvidenceKeeper),
 		authzmodule.NewAppModule(app.Encoding.Codec, app.AuthzKeeper, app.AccountKeeper, app.BankKeeper, app.Encoding.InterfaceRegistry),
 		consensus.NewAppModule(app.Encoding.Codec, app.ConsensusParamsKeeper),
