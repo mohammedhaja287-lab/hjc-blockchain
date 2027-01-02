@@ -559,11 +559,12 @@ for attempt in $(seq 1 240); do
     sync_height="$(jq -r '.result.sync_info.latest_block_height // "0" | tonumber' <<<"$status_json" 2>/dev/null || echo 0)"
     sync_earliest="$(jq -r '.result.sync_info.earliest_block_height // "0" | tonumber' <<<"$status_json" 2>/dev/null || echo 0)"
     sync_catching_up="$(jq -r '.result.sync_info.catching_up // true' <<<"$status_json")"
-    # A successful restore starts the observer at the snapshot's retained
-    # history boundary (>1). Requiring this status field avoids depending on
-    # version-specific log wording; AppHash is independently checked below.
-    if (( sync_height > sync_trust_height && sync_earliest > 1 )) &&
-      [[ "$sync_catching_up" == "false" ]]; then
+    # CometBFT v0.39 emits this event only after the application has
+    # accepted the snapshot and applied every chunk. earliest_block_height is
+    # not a reliable restore signal: it can remain 1 after successful restore.
+    if (( sync_height > sync_trust_height )) &&
+      [[ "$sync_catching_up" == "false" ]] &&
+      grep -Fq "Snapshot restored" "$ROOT/state-sync.log"; then
       state_sync_passed=true
       break
     fi
