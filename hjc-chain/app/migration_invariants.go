@@ -6,6 +6,7 @@ import (
 
 	sdkmath "cosmossdk.io/math"
 	"github.com/cosmos/cosmos-sdk/types/module"
+	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 )
 
 // HJCPostMigrationInvariant checks application-specific state after the SDK
@@ -43,7 +44,7 @@ func NewHJCGuardedModuleMigrationHandler(
 ) upgradetypes.UpgradeHandler {
 	migrate := NewHJCModuleMigrationHandler(manager, configurator)
 	return func(ctx context.Context, plan upgradetypes.Plan, fromVM module.VersionMap) (module.VersionMap, error) {
-		if len(invariants) == 0 {
+		if manager == nil {\n\t\t\treturn nil, fmt.Errorf("HJC module manager is required for migrations")\n\t\t}\n\t\tif len(invariants) == 0 {
 			return nil, fmt.Errorf("at least one HJC post-migration invariant is required")
 		}
 		if fromVM == nil {
