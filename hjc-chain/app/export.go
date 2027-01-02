@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 
 	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
 	servertypes "github.com/cosmos/cosmos-sdk/server/types"
@@ -23,6 +24,9 @@ func (app *HJCApp) ExportAppStateAndValidators(
 ) (servertypes.ExportedApp, error) {
 	if app == nil || app.ModuleManager == nil {
 		return servertypes.ExportedApp{}, ErrHJCModulesNotInitialized
+	}
+	if err := validateHJCModuleManager(app.ModuleManager); err != nil {
+		return servertypes.ExportedApp{}, fmt.Errorf("HJC export module validation failed: %w", err)
 	}
 	ctx := app.NewContextLegacy(true, cmtproto.Header{Height: app.LastBlockHeight()})
 	height := app.LastBlockHeight() + 1
