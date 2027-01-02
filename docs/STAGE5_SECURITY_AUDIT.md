@@ -24,7 +24,7 @@ The dependency manifest is present in the inspected branch: `hjc-chain/go.sum` e
 ## Open security work — not passed
 
 1. **Password strength and lifecycle:** A 12-byte minimum is only a length check, not an entropy guarantee. Document a high-entropy passphrase policy, secure offline backup/recovery and rotation, and never log or persist passwords. Converting `[]byte` to `string` creates an immutable password copy that cannot be explicitly zeroed.
-2. **Write-failure safety:** Add deterministic write, close, rename, and directory-sync failure injection. Verify failures before rename preserve the previous wallet. A directory-sync error occurs after rename, so callers must understand that the replacement may already be visible even though SaveWallet returns an error.
+2. **Write-failure safety:** Deterministic write, close, rename, and directory-sync failure-injection tests have now been added. They assert that write, close, and rename failures preserve the previous wallet, while a directory-sync failure returns an error after the replacement is already visible. These tests are pending CI execution; do not count them as passed until the new run completes.
 3. **Production validator key custody:** This encrypted legacy wallet is not the CometBFT validator signing-key lifecycle. Audit keyring backend selection, file permissions, backups, key rotation, remote signer/HSM options, and operational recovery separately.
 4. **Peer and transport security:** Audit peer authentication, secure transport configuration, firewall policy, and validator admission controls separately.
 5. **Application-level security:** Independently verify consensus-enforced maximum supply, transaction authorization/ante handling, replay protection, and state persistence/recovery on the Cosmos SDK application path. Do not use the disabled legacy prototype as evidence for these controls.
@@ -35,7 +35,7 @@ The dependency manifest is present in the inspected branch: `hjc-chain/go.sum` e
 - Legacy executable isolation: **PASS for source/CI checks**.
 - Committed dependency checksum baseline: **PRESENT; reproducibility enforcement added to CI, pending a new successful run**.
 - Password/recovery operational guidance: **DOCUMENTED; code-level password-memory limitation remains REVIEW**.
-- Deterministic write-failure tests: **REVIEW; not yet implemented**.
+- Deterministic write/close/rename/directory-sync failure tests: **IMPLEMENTED; CI VERIFICATION PENDING**.
 - Production validator key management: **REVIEW**.
 - Peer/network security: **REVIEW**.
 - Cosmos SDK application-level security: **REVIEW**.
