@@ -260,6 +260,7 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
   set_toml "p2p" "laddr" "tcp://127.0.0.1:${P2P_PORTS[$i]}" string "${HOMES[$i]}/config/config.toml"
   set_toml "p2p" "pex" "false" bool "${HOMES[$i]}/config/config.toml"
   set_toml "p2p" "addr_book_strict" "false" bool "${HOMES[$i]}/config/config.toml"
+  set_toml "p2p" "allow_duplicate_ip" "true" bool "${HOMES[$i]}/config/config.toml"
   set_toml "consensus" "timeout_commit" "5s" string "${HOMES[$i]}/config/config.toml"
   set_toml "grpc" "address" "127.0.0.1:${GRPC_PORTS[$i]}" string "${HOMES[$i]}/config/app.toml"
   set_toml "api" "enable" "false" bool "${HOMES[$i]}/config/app.toml"
