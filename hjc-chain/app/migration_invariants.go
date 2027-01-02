@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	sdkmath "cosmossdk.io/math"
+	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 )
@@ -13,6 +14,26 @@ import (
 // module migrations have completed. Production handlers must provide a check
 // that reads consensus state (including the bank keeper's uhjc supply).
 type HJCPostMigrationInvariant func(context.Context, module.VersionMap) error
+
+type HJCBankSupplyReader interface {
+	GetSupply(context.Context, string) sdk.Coin
+}
+
+// NewHJCBankSupplyInvariant reads the live uhjc supply from the supplied bank
+// keeper after module migrations. It never accepts a caller-provided or cached
+// supply value.
+func NewHJCBankSupplyInvariant(bankKeeper HJCBankSupplyReader) HJCPostMigrationInvariant {
+	return func(ctx context.Context, _ module.VersionMap) error {
+		if bankKeeper == nil {
+			return fmt.Errorf("HJC bank keeper is required for the post-migration supply invariant")
+		}
+		supply := bankKeeper.GetSupply(ctx, BaseDenom)
+		if supply.Denom != BaseDenom {
+			return fmt.Errorf("HJC bank keeper returned supply denom %q; expected %q", supply.Denom, BaseDenom)
+		}
+		return ValidateHJCSupplyInvariant(supply.Amount)
+	}
+}
 
 // ValidateHJCSupplyInvariant rejects negative or over-cap uhjc supply.
 // The caller must pass the actual post-migration bank supply, not a cached
