@@ -102,7 +102,8 @@ for keyfile in priv_validator_key.json node_key.json; do
 done
 
 for i in 0 1 2 3; do
-  "$HJCD" start --home "${HOMES[$i]}" --minimum-gas-prices 0uhjc --state-sync.snapshot-interval 5 --state-sync.snapshot-keep-recent 2 >"$EVIDENCE/node-$i.log" 2>&1 &
+  pprof_port=$((BASE_PORT + i * 10 + 2))
+  "$HJCD" start --home "${HOMES[$i]}" --minimum-gas-prices 0uhjc --rpc.pprof_laddr "127.0.0.1:$pprof_port" --state-sync.snapshot-interval 5 --state-sync.snapshot-keep-recent 2 >"$EVIDENCE/node-$i.log" 2>&1 &
   PIDS[$i]=$!
 done
 
