@@ -41,8 +41,11 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
 done
 
 SYNC_PID=""
+RECOVERY_PID=""
 cleanup() {
   local i
+  if [[ -n "$RECOVERY_PID" ]] && kill -0 "$RECOVERY_PID" 2>/dev/null; then kill -TERM "$RECOVERY_PID" 2>/dev/null || true; fi
+  if [[ -n "$RECOVERY_PID" ]]; then wait "$RECOVERY_PID" 2>/dev/null || true; fi
   if [[ -n "$SYNC_PID" ]] && kill -0 "$SYNC_PID" 2>/dev/null; then
     kill -TERM "$SYNC_PID" 2>/dev/null || true
   fi
@@ -77,6 +80,7 @@ fail() {
       tail -n 250 "$log" >&2 || true
     fi
   done
+  if [[ -f "$ROOT/independent-recovery.log" ]]; then tail -n 250 "$ROOT/independent-recovery.log" >&2 || true; fi
   if [[ -f "$ROOT/state-sync.log" ]]; then
     echo "----- complete state-sync observer log (preserve all rejection/chunk events) -----" >&2
     cat "$ROOT/state-sync.log" >&2 || true
@@ -510,6 +514,64 @@ done
 restored_hash="$(app_hash_at 0 "$restore_common")"
 [[ "$restored_hash" == "$restore_reference_hash" ]] || fail "restored validator AppHash mismatch after catch-up"
 echo "PASS: validator 0 cold backup restored (sha256 $backup_checksum) and rejoined at height $restore_common with matching AppHash"
+
+# Independent cold restore: boot a fresh non-validator node from Validator A's
+# stopped data backup, retaining newly generated node/consensus keys.
+RECOVERY_HOME="$ROOT/independent-recovery"
+RECOVERY_RPC_PORT=26707
+RECOVERY_P2P_PORT=26706
+"$HJCD" init hjc-independent-recovery --chain-id "$CHAIN_ID" --home "$RECOVERY_HOME" >/dev/null
+cp "$ROOT/node0/config/genesis.json" "$RECOVERY_HOME/config/genesis.json"
+cp "$RECOVERY_HOME/data/priv_validator_state.json" "$ROOT/recovery-priv-validator-state.json"
+rm -rf "$RECOVERY_HOME/data"
+tar -C "$RECOVERY_HOME" -xzf "$backup_file"
+cp "$ROOT/recovery-priv-validator-state.json" "$RECOVERY_HOME/data/priv_validator_state.json"
+set_toml "rpc" "laddr" "tcp://127.0.0.1:$RECOVERY_RPC_PORT" string "$RECOVERY_HOME/config/config.toml"
+set_toml "p2p" "laddr" "tcp://127.0.0.1:$RECOVERY_P2P_PORT" string "$RECOVERY_HOME/config/config.toml"
+set_toml "p2p" "pex" "false" bool "$RECOVERY_HOME/config/config.toml"
+set_toml "p2p" "addr_book_strict" "false" bool "$RECOVERY_HOME/config/config.toml"
+set_toml "p2p" "allow_duplicate_ip" "true" bool "$RECOVERY_HOME/config/config.toml"
+recovery_peers=""
+for i in 0 1 2; do
+  [[ -n "$recovery_peers" ]] && recovery_peers+=","
+  recovery_peers+="${NODE_IDS[$i]}@127.0.0.1:${P2P_PORTS[$i]}"
+done
+set_toml "p2p" "persistent_peers" "$recovery_peers" string "$RECOVERY_HOME/config/config.toml"
+"$HJCD" start --home "$RECOVERY_HOME" --minimum-gas-prices 0uhjc --log_level info \
+  --grpc-web.enable=false --rpc.pprof_laddr "127.0.0.1:6170" >>"$ROOT/independent-recovery.log" 2>&1 &
+RECOVERY_PID=$!
+recovery_rpc="http://127.0.0.1:$RECOVERY_RPC_PORT"
+recovery_ready=false
+for attempt in $(seq 1 180); do
+  status_json="$(curl --fail --silent "$recovery_rpc/status" 2>/dev/null || true)"
+  if [[ -n "$status_json" ]]; then
+    recovery_height="$(jq -r '.result.sync_info.latest_block_height // "0" | tonumber' <<<"$status_json" 2>/dev/null || echo 0)"
+    if (( recovery_height >= backup_height )); then recovery_ready=true; break; fi
+  fi
+  kill -0 "$RECOVERY_PID" 2>/dev/null || fail "independent recovery node exited during startup"
+  sleep 1
+done
+[[ "$recovery_ready" == "true" ]] || fail "independent recovery node did not load backup height $backup_height"
+recovery_hash="$(curl --fail --silent "$recovery_rpc/commit?height=$backup_height" | jq -er '.result.signed_header.header.app_hash')"
+[[ "$recovery_hash" == "$backup_app_hash" ]] || fail "independent recovery AppHash mismatch at backup height"
+recovery_balance="$("$HJCD" query bank balances "$RECIPIENT_ADDRESS" --home "$RECOVERY_HOME" --node "tcp://127.0.0.1:$RECOVERY_RPC_PORT" --height "$backup_height" --output json | jq -er '[.balances[]? | select(.denom == "uhjc") | .amount | tonumber] | add // 0')"
+source_balance="$(balance_at 1 "$RECIPIENT_ADDRESS" "$backup_height")"
+[[ "$recovery_balance" -eq "$source_balance" ]] || fail "independent recovery balance mismatch at backup height"
+recovery_supply="$("$HJCD" query bank total-supply-of uhjc --home "$RECOVERY_HOME" --node "tcp://127.0.0.1:$RECOVERY_RPC_PORT" --height "$backup_height" --output json | jq -er 'select(.amount.denom == "uhjc") | .amount.amount | tonumber')"
+source_supply="$(supply_at 1 "$backup_height")"
+[[ "$recovery_supply" -eq "$source_supply" ]] || fail "independent recovery supply mismatch at backup height"
+network_height="$(common_height)"
+caught_up=false
+for attempt in $(seq 1 180); do
+  recovery_height="$(curl --fail --silent "$recovery_rpc/status" 2>/dev/null | jq -r '.result.sync_info.latest_block_height // "0" | tonumber' 2>/dev/null || echo 0)"
+  if (( recovery_height >= network_height )); then caught_up=true; break; fi
+  sleep 1
+done
+[[ "$caught_up" == "true" ]] || fail "independent recovery node did not catch up to height $network_height"
+recovery_hash="$(curl --fail --silent "$recovery_rpc/commit?height=$network_height" | jq -er '.result.signed_header.header.app_hash')"
+network_hash="$(app_hash_at 1 "$network_height")"
+[[ "$recovery_hash" == "$network_hash" ]] || fail "independent recovery AppHash mismatch after catch-up"
+echo "PASS: independent cold restore; AppHash, recipient balance and supply matched at backup height $backup_height; caught up with matching AppHash at height $network_height"
 
 
 # Prove real CometBFT state-sync bootstrap on a fresh, non-validator node.
