@@ -10,7 +10,6 @@ import (
 	dbm "github.com/cosmos/cosmos-db"
 	"github.com/cosmos/cosmos-sdk/testutil"
 	sdk "github.com/cosmos/cosmos-sdk/types"
-	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	mintmodule "github.com/cosmos/cosmos-sdk/x/mint"
 	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
@@ -179,5 +178,4 @@ func TestHJCAutomaticMintingRemainsDisabledUntilPolicyApproval(t *testing.T) {
 	if err := HJCNoAutomaticMintFn(sdk.Context{}, nil); err != nil {
 		t.Fatalf("HJC no-op mint function returned an error: %v", err)
 	}
-	_ = authtypes.FeeCollectorName
 }
