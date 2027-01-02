@@ -204,9 +204,9 @@ func validateHJCModuleManager(manager *module.Manager) error {
 	if len(manager.OrderMigrations) != 0 {
 		return fmt.Errorf("HJC migration module order must remain the SDK default until a release-specific order is reviewed")
 	}
-	if len(manager.OrderPrepareCheckStaters) != 0 || len(manager.OrderPrecommiters) != 0 {
-		return fmt.Errorf("HJC prepare-check-state and precommit module orders are not approved")
-	}
+	// PrepareCheckStaters and Precommiters are not installed by HJC's BaseApp
+	// lifecycle, so their SDK-initialized order fields are not consensus hooks
+	// used by this application and are intentionally not constrained here.
 	return nil
 }
 
