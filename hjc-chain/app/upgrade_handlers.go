@@ -74,10 +74,10 @@ func NewHJCModuleMigrationHandler(
 // RegisterHJCUpgradeHandler registers a release-specific handler on the
 // application's SDK UpgradeKeeper.
 func (app *HJCApp) RegisterHJCUpgradeHandler(name string, handler upgradetypes.UpgradeHandler) error {
-	if app == nil || app.UpgradeKeeper == nil {
+	if app == nil || app.upgradeKeeper == nil {
 		return fmt.Errorf("HJC UpgradeKeeper must be initialized before registering upgrade handlers")
 	}
-	return RegisterHJCUpgradeHandler(app.UpgradeKeeper, name, handler)
+	return RegisterHJCUpgradeHandler(app.upgradeKeeper, name, handler)
 }
 
 // RegisterGuardedHJCUpgradeHandler registers a release-specific SDK migration
@@ -88,7 +88,7 @@ func (app *HJCApp) RegisterGuardedHJCUpgradeHandler(
 	name string,
 	additionalInvariants ...HJCPostMigrationInvariant,
 ) error {
-	if app == nil || app.UpgradeKeeper == nil {
+	if app == nil || app.upgradeKeeper == nil {
 		return fmt.Errorf("HJC UpgradeKeeper must be initialized before registering upgrade handlers")
 	}
 	if app.ModuleManager == nil || app.Configurator == nil || app.bankSupplyReader == nil ||
@@ -100,5 +100,5 @@ func (app *HJCApp) RegisterGuardedHJCUpgradeHandler(
 	invariants = append(invariants, NewHJCNativeDenomInvariant(app.nativeStakingKeeper, app.nativeMintKeeper))
 	invariants = append(invariants, additionalInvariants...)
 	handler := NewHJCGuardedModuleMigrationHandler(app.ModuleManager, app.Configurator, invariants...)
-	return RegisterHJCUpgradeHandler(app.UpgradeKeeper, name, handler)
+	return RegisterHJCUpgradeHandler(app.upgradeKeeper, name, handler)
 }
