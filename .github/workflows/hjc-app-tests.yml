@@ -7,6 +7,7 @@ on:
       - migration/cosmos-sdk-cometbft
       - stage-3-hjc-native-coin
       - stage4/four-validator-snapshot-verification
+      - stage5/encrypted-wallet-remediation
     paths:
       - "hjc-chain/**"
       - "docs/STAGE4_PRIVATE_TESTNET_RUNBOOK.md"
@@ -305,6 +306,8 @@ jobs:
           retention-days: 14
       - name: Test all HJC packages
         run: go test -count=1 ./...
+      - name: Race-test all HJC packages
+        run: go test -race -count=1 ./...
       - name: Vet all HJC packages
         run: go vet ./...
       - name: Build all HJC packages
