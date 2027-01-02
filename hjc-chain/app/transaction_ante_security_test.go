@@ -246,16 +246,16 @@ func TestHJCAAnteHandlerRejectsWrongSigningKeyWithoutStateChanges(t *testing.T) 
 	}
 }
 
-func TestHJCAAnteHandlerRejectsStaleSequenceWithoutStateChanges(t *testing.T) {
+func TestHJCAAnteHandlerRejectsFutureSequenceWithoutStateChanges(t *testing.T) {
 	f := newHJCAnteSecurityFixture(t)
 	fee := sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, 10))
 	tx := f.signedBankSend(t, f.priv, 1, f.ctx.ChainID(), fee, 200000)
 
 	if err := f.runAnte(t, tx); err == nil {
-		t.Fatal("transaction with a future/stale sequence was accepted")
+		t.Fatal("transaction with a future sequence was accepted")
 	}
 	if got := f.senderSequence(); got != 0 {
-		t.Fatalf("sequence changed after sequence rejection: %d", got)
+		t.Fatalf("sequence changed after future-sequence rejection: %d", got)
 	}
 	if got := f.senderBalance(); got != f.initialFunds {
 		t.Fatalf("balance changed after sequence rejection: %d", got)
