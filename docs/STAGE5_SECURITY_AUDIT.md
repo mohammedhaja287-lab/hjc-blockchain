@@ -50,9 +50,7 @@ The following are source-level findings from the HJC SDK application and daemon 
 - Follow-up audit commit: **PASS in CI run #566**.
 - Validator key custody: **REVIEW** — the SDK keyring CLI is exposed, but HJC does not select/enforce a production backend or document a verified operational key lifecycle.
 - API exposure: **REVIEW** — application routes are registered, but listener binding, TLS, authentication, and network exposure must be verified in deployment configuration.
-- Production validator key management: **REVIEW** — keyring CLI is present, but backend policy, key permissions/backups/rotation, remote signer/HSM and recovery are not established by this source review.
-- Peer/network security: **REVIEW** — no explicit HJC peer admission, transport hardening or firewall policy was established in the reviewed daemon source.
 - Cosmos SDK supply-cap wiring and genesis guard installation: **SOURCE REVIEW PASS + integration test PASS**; transaction authorization/replay edge cases and recovery review: **REVIEW**.
 - Overall Stage 5: **NOT YET VERIFIED**.
 
-Keep PR #4 in draft and do not describe HJC as production-ready. Complete the remaining reviews before Stage 5 acceptance. CI run #565 has verified the tightened dependency check and wallet failure-injection tests, but CI success alone does not establish production security.
+Keep PR #4 in draft and do not describe HJC as production-ready. Complete the remaining reviews before Stage 5 acceptance. CI runs #565 and #566 passed, but CI success alone does not establish production security. The latest audit-only commit still requires its own CI result.
