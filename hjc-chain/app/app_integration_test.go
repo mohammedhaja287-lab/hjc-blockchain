@@ -8,15 +8,14 @@ import (
 	"cosmossdk.io/log/v2"
 	dbm "github.com/cosmos/cosmos-db"
 	"github.com/cosmos/cosmos-sdk/testutil"
-	sdkante "github.com/cosmos/cosmos-sdk/x/auth/ante"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkante "github.com/cosmos/cosmos-sdk/x/auth/ante"
 	"github.com/spf13/viper"
 	protov2 "google.golang.org/protobuf/proto"
 )
 
-// malformedAnteTx deliberately implements the basic SDK transaction interfaces
-// but not authsigning.SigVerifiableTx. The production ante chain must reject it
-// before fee deduction or signer/account mutation.
+// malformedAnteTx implements the basic SDK transaction interfaces but not
+// authsigning.SigVerifiableTx. The SDK signer-key decorator must reject it.
 type malformedAnteTx struct{}
 
 func (malformedAnteTx) GetMsgs() []sdk.Msg                    { return nil }
@@ -75,6 +74,6 @@ func TestHJCSetPubKeyAnteDecoratorRejectsNonSignableTransactionType(t *testing.T
 		return ctx, nil
 	})
 	if err == nil || !strings.Contains(err.Error(), "invalid tx type") {
-		t.Fatalf("expected SDK ante handler to reject a transaction without signature-verification support, got %v", err)
+		t.Fatalf("expected SDK signer-key decorator to reject a transaction without signature-verification support, got %v", err)
 	}
 }
