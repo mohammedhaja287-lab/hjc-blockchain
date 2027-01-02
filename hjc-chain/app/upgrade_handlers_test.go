@@ -6,10 +6,13 @@ import (
 	"testing"
 
 	"cosmossdk.io/log/v2"
+	sdkmath "cosmossdk.io/math"
 	dbm "github.com/cosmos/cosmos-db"
 	"github.com/cosmos/cosmos-sdk/testutil"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
+	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
+	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 	"github.com/spf13/viper"
 
 	"github.com/cosmos/cosmos-sdk/types/module"
@@ -198,6 +201,18 @@ func TestHJCUpgradeKeeperExecutesGuardedMigrationAgainstLiveBankSupply(t *testin
 				Balances: []banktypes.Balance{{Address: holder, Coins: coins}},
 				Supply:   coins,
 			})
+
+			stakingParams := stakingtypes.DefaultParams()
+			stakingParams.BondDenom = BaseDenom
+			if err := hjc.StakingKeeper.SetParams(ctx, stakingParams); err != nil {
+				t.Fatalf("set HJC staking params: %v", err)
+			}
+			mintParams := minttypes.DefaultParams()
+			mintParams.MintDenom = BaseDenom
+			mintParams.MaxSupply = sdkmath.NewInt(MaxSupplyBaseUnits)
+			if err := hjc.MintKeeper.Params.Set(ctx, mintParams); err != nil {
+				t.Fatalf("set HJC mint params: %v", err)
+			}
 
 			versionMap := hjc.ModuleManager.GetVersionMap()
 			if err := hjc.UpgradeKeeper.SetModuleVersionMap(ctx, versionMap); err != nil {
