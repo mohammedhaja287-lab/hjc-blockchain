@@ -621,7 +621,7 @@ for attempt in $(seq 1 630); do
   if [[ -n "$status_json" ]]; then
     sync_height="$(jq -r '.result.sync_info.latest_block_height // "0" | tonumber' <<<"$status_json" 2>/dev/null || echo 0)"
     sync_earliest="$(jq -r '.result.sync_info.earliest_block_height // "0" | tonumber' <<<"$status_json" 2>/dev/null || echo 0)"
-    sync_catching_up="$(jq -r '.result.sync_info.catching_up // true' <<<"$status_json")"
+    sync_catching_up="$(jq -r 'if .result.sync_info.catching_up == null then true else .result.sync_info.catching_up end' <<<"$status_json")"
     # CometBFT v0.39 emits this event only after the application has
     # accepted the snapshot and applied every chunk. earliest_block_height is
     # not a reliable restore signal: it can remain 1 after successful restore.
