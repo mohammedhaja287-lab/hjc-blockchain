@@ -12,6 +12,8 @@ else
   ROOT_IS_TEMP=true
 fi
 KEEP_HOME="${HJC_TESTNET_KEEP_HOME:-false}"
+mkdir -p "$ROOT"
+ROOT="$(cd "$ROOT" && pwd)"
 HJCD="${HJCD:-}"
 
 if [[ -z "$HJCD" ]]; then
@@ -211,9 +213,6 @@ wait_for_tx() {
 }
 
 echo "Stage 4 private testnet: initializing $VALIDATORS validators on $CHAIN_ID"
-mkdir -p "$ROOT"
-ROOT="$(cd "$ROOT" && pwd)"
-
 # Each validator gets an independent node key and CometBFT private validator key.
 for i in $(seq 0 $((VALIDATORS - 1))); do
   "$HJCD" init "hjc-private-validator-$i" --chain-id "$CHAIN_ID" --home "${HOMES[$i]}" >/dev/null
