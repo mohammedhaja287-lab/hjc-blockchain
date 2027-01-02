@@ -68,8 +68,8 @@ func NewHJCModuleMigrationHandler(
 	}
 }
 
-// (app *HJCApp) RegisterHJCUpgradeHandler registers a release-specific handler
-// on the application's SDK UpgradeKeeper.
+// RegisterHJCUpgradeHandler registers a release-specific handler on the
+// application's SDK UpgradeKeeper.
 func (app *HJCApp) RegisterHJCUpgradeHandler(name string, handler upgradetypes.UpgradeHandler) error {
 	if app == nil || app.UpgradeKeeper == nil {
 		return fmt.Errorf("HJC UpgradeKeeper must be initialized before registering upgrade handlers")
