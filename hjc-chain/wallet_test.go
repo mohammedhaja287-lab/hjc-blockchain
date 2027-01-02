@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -225,5 +226,106 @@ func TestEncryptedWalletReplacesExistingFile(t *testing.T) {
 	}
 	if loaded.Address != second.Address {
 		t.Fatal("existing wallet was not replaced atomically")
+	}
+}
+
+
+type failingWalletTempFile struct {
+	walletTempFile
+	failWrite bool
+	failClose bool
+}
+
+func (f *failingWalletTempFile) Write(data []byte) (int, error) {
+	if f.failWrite {
+		return 0, errors.New("injected write failure")
+	}
+	return f.walletTempFile.Write(data)
+}
+
+func (f *failingWalletTempFile) Close() error {
+	err := f.walletTempFile.Close()
+	if f.failClose {
+		return errors.New("injected close failure")
+	}
+	return err
+}
+
+type failingWalletDirectory struct {
+	walletDirectory
+	failSync bool
+}
+
+func (d *failingWalletDirectory) Sync() error {
+	if d.failSync {
+		return errors.New("injected directory sync failure")
+	}
+	return d.walletDirectory.Sync()
+}
+
+func TestSaveWalletFailureHandling(t *testing.T) {
+	password := []byte("failure-injection-password")
+	for _, failure := range []string{"write", "close", "rename", "directory sync"} {
+		t.Run(failure, func(t *testing.T) {
+			first, err := GenerateWallet()
+			if err != nil {
+				t.Fatal(err)
+			}
+			second, err := GenerateWallet()
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), "wallet.json")
+			if err := SaveWallet(path, first, password); err != nil {
+				t.Fatal(err)
+			}
+
+			ops := systemWalletFileOps()
+			switch failure {
+			case "write", "close":
+				createTemp := ops.createTemp
+				ops.createTemp = func(dir, pattern string) (walletTempFile, error) {
+					file, err := createTemp(dir, pattern)
+					if err != nil {
+						return nil, err
+					}
+					return &failingWalletTempFile{
+						walletTempFile: file,
+						failWrite:      failure == "write",
+						failClose:      failure == "close",
+					}, nil
+				}
+			case "rename":
+				ops.rename = func(string, string) error {
+					return errors.New("injected rename failure")
+				}
+			case "directory sync":
+				openDir := ops.openDir
+				ops.openDir = func(path string) (walletDirectory, error) {
+					dir, err := openDir(path)
+					if err != nil {
+						return nil, err
+					}
+					return &failingWalletDirectory{walletDirectory: dir, failSync: true}, nil
+				}
+			}
+
+			if err := saveWalletWithFileOps(path, second, password, ops); err == nil {
+				t.Fatal("injected filesystem failure was not returned")
+			}
+
+			loaded, err := LoadWallet(path, password)
+			if err != nil {
+				t.Fatalf("wallet is not recoverable after %s failure: %v", failure, err)
+			}
+			want := first.Address
+			if failure == "directory sync" {
+				// Rename has already happened; a directory-sync error cannot roll it back.
+				want = second.Address
+			}
+			if loaded.Address != want {
+				t.Fatalf("wallet address after %s failure = %q, want %q", failure, loaded.Address, want)
+			}
+		})
 	}
 }
