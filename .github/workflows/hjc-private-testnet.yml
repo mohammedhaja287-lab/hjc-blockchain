@@ -1,0 +1,43 @@
+name: HJC Private Testnet
+
+on:
+  push:
+    branches:
+      - stage-4-private-testnet
+    paths:
+      - "hjc-chain/**"
+      - "scripts/private-testnet/**"
+      - ".github/workflows/hjc-private-testnet.yml"
+  pull_request:
+    branches:
+      - stage-3-hjc-native-coin
+    paths:
+      - "hjc-chain/**"
+      - "scripts/private-testnet/**"
+      - ".github/workflows/hjc-private-testnet.yml"
+
+jobs:
+  private-testnet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache: true
+          cache-dependency-path: hjc-chain/go.mod
+      - name: Run Stage 3 package tests
+        working-directory: hjc-chain
+        run: go test -count=1 ./...
+      - name: Build HJC daemon
+        working-directory: hjc-chain
+        run: go build -o "$RUNNER_TEMP/hjcd" ./cmd/hjcd
+      - name: Run four-validator private testnet
+        env:
+          HJCD: ${{ runner.temp }}/hjcd
+          HJC_TESTNET_TARGET_HEIGHT: "6"
+        run: bash scripts/private-testnet/run.sh
