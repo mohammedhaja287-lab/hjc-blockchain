@@ -82,7 +82,7 @@ func TestHJCRejectsModuleManagerMutationBeforeConsensusExecution(t *testing.T) {
 		t.Fatalf("expected migration handler to reject mutated module manager, got %v", err)
 	}
 
-	initChainer := NewHJCInitChainer(hjc.Encoding.Codec, hjc.ModuleManager, hjc.UpgradeKeeper)
+	initChainer := NewHJCInitChainer(hjc.Encoding.Codec, hjc.ModuleManager, hjc.upgradeKeeper)
 	if _, err := initChainer(sdk.Context{}, &abci.RequestInitChain{}); err == nil ||
 		!strings.Contains(err.Error(), "InitGenesis module validation failed") {
 		t.Fatalf("expected InitGenesis to reject mutated module manager, got %v", err)
