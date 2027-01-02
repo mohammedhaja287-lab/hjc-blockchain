@@ -25,10 +25,10 @@ func TestNewHJCAppConstructsCompleteApplication(t *testing.T) {
 	if hjc.BaseApp == nil {
 		t.Fatal("BaseApp was not constructed")
 	}
-	if hjc.ModuleManager == nil {
+	if hjc.moduleManager == nil {
 		t.Fatal("module manager was not initialized")
 	}
-	if hjc.Configurator == nil {
+	if hjc.configurator == nil {
 		t.Fatal("module services were not configured")
 	}
 	if hjc.StakingKeeper == nil || hjc.upgradeKeeper == nil {
