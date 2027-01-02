@@ -58,10 +58,6 @@ trap cleanup EXIT
 fail() {
   echo "PRIVATE TESTNET FAILED: $*" >&2
   local i
-  if [[ -f "$ROOT/collect-gentxs.log" ]]; then
-    echo "----- collect-gentxs.log -----" >&2
-    tail -n 100 "$ROOT/collect-gentxs.log" >&2 || true
-  fi
   for i in $(seq 0 $((VALIDATORS - 1))); do
     local log="$ROOT/node$i.log"
     if [[ -f "$log" ]]; then
@@ -235,6 +231,7 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
   fi
 done
 if ! "$HJCD" genesis collect-gentxs --home "${HOMES[0]}" >"$ROOT/collect-gentxs.log" 2>&1; then
+  tail -n 80 "$ROOT/collect-gentxs.log" >&2 || true
   fail "collect-gentxs failed"
 fi
 
@@ -349,8 +346,8 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
   unbonding="$("$HJCD" query staking unbonding-delegation "$RECIPIENT_ADDRESS" "$validator_operator" \
     --home "${HOMES[$i]}" --node "tcp://127.0.0.1:${RPC_PORTS[$i]}" \
     --height "$unbond_height" --output json)"
-  jq -e '.unbonding_responses | length > 0' <<<"$unbonding" >/dev/null ||
-    fail "node $i did not observe the committed unbonding"
+  jq -e '.unbond.entries | length > 0' <<<"$unbonding" >/dev/null ||
+    fail "node $i did not observe the committed unbonding: $unbonding"
   got_supply="$(supply_at "$i" "$unbond_height")"
   [[ "$got_supply" -eq "$before_supply" ]] || fail "node $i supply changed during unbonding"
 done
