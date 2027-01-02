@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	sdkmath "cosmossdk.io/math"
 	"github.com/cosmos/cosmos-sdk/codec"
 	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
@@ -41,6 +42,7 @@ func defaultHJCGenesisState(t *testing.T) map[string]json.RawMessage {
 	stakingGenesis.Params.BondDenom = BaseDenom
 	mintGenesis := minttypes.DefaultGenesisState()
 	mintGenesis.Params.MintDenom = BaseDenom
+	mintGenesis.Params.MaxSupply = sdkmath.NewInt(MaxSupplyBaseUnits)
 	state := map[string]json.RawMessage{}
 	for name, value := range map[string]any{banktypes.ModuleName: bankGenesis} {
 		raw, err := json.Marshal(value)
@@ -113,5 +115,30 @@ func TestValidateAppGenesisStateRejectsMissingMintGenesis(t *testing.T) {
 	err := ValidateAppGenesisState(state, testAppJSONCodec())
 	if err == nil || !strings.Contains(err.Error(), "missing mint module genesis state") {
 		t.Fatalf("expected missing mint genesis rejection, got %v", err)
+	}
+}
+
+
+func TestValidateAppGenesisStateRejectsUnboundedMintSupply(t *testing.T) {
+	state := defaultHJCGenesisState(t)
+	genesis := minttypes.DefaultGenesisState()
+	genesis.Params.MintDenom = BaseDenom
+	genesis.Params.MaxSupply = sdkmath.ZeroInt()
+	state[minttypes.ModuleName] = marshalTestMintGenesis(t, genesis)
+	err := ValidateAppGenesisState(state, testAppJSONCodec())
+	if err == nil || !strings.Contains(err.Error(), "mint maximum supply") {
+		t.Fatalf("expected unlimited mint supply to be rejected, got %v", err)
+	}
+}
+
+func TestValidateAppGenesisStateRejectsMintSupplyAboveHJCMaximum(t *testing.T) {
+	state := defaultHJCGenesisState(t)
+	genesis := minttypes.DefaultGenesisState()
+	genesis.Params.MintDenom = BaseDenom
+	genesis.Params.MaxSupply = sdkmath.NewInt(MaxSupplyBaseUnits + 1)
+	state[minttypes.ModuleName] = marshalTestMintGenesis(t, genesis)
+	err := ValidateAppGenesisState(state, testAppJSONCodec())
+	if err == nil || !strings.Contains(err.Error(), "mint maximum supply") {
+		t.Fatalf("expected excessive mint maximum supply to be rejected, got %v", err)
 	}
 }
