@@ -118,7 +118,6 @@ func TestValidateAppGenesisStateRejectsMissingMintGenesis(t *testing.T) {
 	}
 }
 
-
 func TestValidateAppGenesisStateRejectsUnboundedMintSupply(t *testing.T) {
 	state := defaultHJCGenesisState(t)
 	genesis := minttypes.DefaultGenesisState()
