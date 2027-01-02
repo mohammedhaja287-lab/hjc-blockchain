@@ -1,10 +1,11 @@
 # HJC Stage 3 — Native Coin Implementation Audit
 
-Status: **STAGE 3 COMPLETE — CODE MILESTONE VERIFIED. Production launch remains deferred on the explicit decisions in Section 7.**
+Status: **STAGE 3 COMPLETE — CODE MILESTONE VERIFIED. Production launch remains deferred on the explicit decisions in Section 7 and an independent security review.**
 Branch: `stage-3-hjc-native-coin`
-Verified code commit: `29edfd44ca738de8adca4fa6262329b2d619e458`
-- Push CI run #53225320250: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53225320250 — all 9 workflow steps passed.
-- PR CI run #53225322751: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53225322751 — pending at the time of this audit update.
+Verified implementation commit: `29edfd44ca738de8adca4fa6262329b2d619e458`
+Latest audited branch/CI commit: `25345593b5f7a41314ef750937c28237e3715991`
+- PR CI run #53225582959: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53225582959 — completed successfully on commit `25345593b5f7a41314ef750937c28237e3715991`; all 9 workflow steps passed, including formatting, dependency/IAVL recovery, validator genesis/startup/restart recovery, all HJC package tests, `go vet ./...`, and `go build ./...`.
+- The run above verifies the audit-record commit itself. Any later documentation commit must pass CI separately.
 - PR #1 remains open, draft, and unmerged. Do not merge without explicit user approval.
 
 Roadmap objective: implement HJC as the chain's native coin, with supply and denomination invariants enforced in the application.
@@ -105,6 +106,6 @@ PR workflow run #53225322751 for the same code commit was still pending when thi
 
 ## 9. Stage 3 acceptance
 
-Stage 3 is complete as a code milestone on commit `29edfd44ca738de8adca4fa6262329b2d619e458`. The native `uhjc` denomination is wired into actual genesis/runtime state; the 21,000,000 HJC cap is enforced by the restricted bank keeper; staking, mint, distribution, and slashing paths are covered by actual keeper tests; module identity/order protections are active; migration postconditions read live keeper state; automatic issuance remains disabled until policy approval; and the complete integration suite passes.
+Stage 3 is complete as a code milestone on implementation commit `29edfd44ca738de8adca4fa6262329b2d619e458`; its audit record was subsequently checked by successful PR CI on `25345593b5f7a41314ef750937c28237e3715991`. The native `uhjc` denomination is wired into actual genesis/runtime state; the 21,000,000 HJC cap is enforced by the restricted bank keeper; staking, mint, distribution, and slashing paths are covered by actual keeper tests; module identity/order protections are active; migration postconditions read live keeper state; automatic issuance remains disabled until policy approval; and the complete integration suite passes.
 
 Production launch remains deferred on the explicit decisions in Section 7 and a separate independent security review. PR #1 remains open and must not be merged unless the user explicitly authorizes the merge.
