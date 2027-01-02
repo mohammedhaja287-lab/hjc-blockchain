@@ -1,6 +1,6 @@
 # Stage 4 private testnet verification runbook
 
-Status: **in progress — implementation and execution pending**  
+Status: **integration harness implemented; CI verification passed; final acceptance review pending**  
 Base commit: `c23e4d08fad8ba83dac84f1a80cd730581aed5bd`  
 Working branch: `stage4/four-validator-snapshot-verification`
 
@@ -18,6 +18,21 @@ This is single-node restart recovery. It is **not** evidence of four-validator c
 - The daemon exposes `--state-sync.snapshot-interval` (default `0`, which disables periodic snapshots) and `--state-sync.snapshot-keep-recent`. The existing workflow does not set a nonzero snapshot interval or verify snapshot creation, peer state sync, and restoration into a clean fifth home.
 - Application export is not, by itself, proof that a CometBFT snapshot was created and restored into a separate node.
 - The existing workflow does not configure four validator homes, peer identities, persistent ports, or compare block IDs/AppHashes across validators.
+
+## Stage 4 CI evidence
+
+GitHub Actions [run #509](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53290785955) completed successfully on this branch (head `977cb7d7e4449e061697d5c1ed5a15967ad7e920`). The workflow ran the four-validator harness, uploaded both evidence artifacts, and passed the full Go test, vet, and build steps.
+
+The harness asserted four independent validator homes and unique keys; a common genesis with four gentxs; distinct RPC/P2P ports and explicit peers; common chain ID, block height, block IDs and AppHashes; a committed transfer queried successfully on all four nodes; and state-sync recovery into a clean fifth home from peer snapshots. At a common height, the restored node matched source block IDs, AppHashes, recipient balances, total supply, validator state, 600 uhjc delegation, and 400 uhjc unbonding state.
+
+Run #509 uploaded `hjc-four-validator-evidence` and `hjc-smoke-test-evidence` (14-day retention). The existing single-validator smoke test also checks HJC denomination metadata and six-decimal display precision, transfer accounting, supply invariance, staking/undelegation, and restart recovery. The four-validator genesis asserts the 21,000,000,000,000 uhjc maximum supply.
+
+## Remaining acceptance review
+
+1. Inspect retained node logs for explicit snapshot creation/offer/apply events, not only successful state-sync and matching state assertions.
+2. Verify all required network listeners, including ABCI, have distinct and intentional endpoints; the harness explicitly configures and checks distinct RPC and P2P ports.
+3. Add or confirm a direct denomination-metadata/precision assertion on the restored fifth node; the current precision assertion is in the single-validator smoke test.
+4. Confirm the retained artifacts contain enough machine-readable data and logs to reproduce every assertion.
 
 ## Required verification
 
@@ -38,4 +53,4 @@ This is single-node restart recovery. It is **not** evidence of four-validator c
 - Keep the passing migration branch unchanged; all Stage 4 changes belong on this branch and a reviewable pull request.
 - Do not change the approved `cosmos` address prefix, `uhjc` denomination, six-decimal precision, or supply target.
 - Do not describe the private testnet as production-ready. Do not use real funds or expose validator keys.
-- Stage 4 remains incomplete until all nine requirements above pass in CI with retained artifacts.
+- Stage 4 remains incomplete until the remaining acceptance review above is resolved and the evidence is retained.
