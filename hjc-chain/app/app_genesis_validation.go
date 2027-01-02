@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/cosmos/cosmos-sdk/codec"
+	sdkmath "cosmossdk.io/math"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
@@ -48,6 +49,10 @@ func ValidateAppGenesisState(appState map[string]json.RawMessage, appCodec codec
 	}
 	if mintGenesis.Params.MintDenom != BaseDenom {
 		return fmt.Errorf("invalid mint denomination %q: HJC requires %q", mintGenesis.Params.MintDenom, BaseDenom)
+	}
+	maximum := sdkmath.NewInt(MaxSupplyBaseUnits)
+	if mintGenesis.Params.MaxSupply.IsNil() || !mintGenesis.Params.MaxSupply.Equal(maximum) {
+		return fmt.Errorf("invalid mint maximum supply: HJC requires exactly %s uhjc", maximum)
 	}
 	return nil
 }
