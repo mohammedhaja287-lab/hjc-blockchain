@@ -70,3 +70,24 @@ The single-validator CI smoke test also creates account keys with `--keyring-bac
 - Production validator key custody, permissions, backup/recovery, rotation, and remote signing: **REVIEW / NOT VERIFIED**.
 - Production peer admission, API exposure, TLS/authentication, and firewall controls: **REVIEW / NOT VERIFIED**.
 - Overall Stage 5: **NOT YET VERIFIED**. PR #4 remains draft and unmerged; no production-readiness claim is made.
+
+## CometBFT v0.40.1 validator-key source review (2027-01-02)
+
+The HJC module pins `github.com/cometbft/cometbft v0.40.1`. The daemon's `PersistentPreRunE` calls `server.InterceptConfigsPreRunHandler(..., cmtcfg.DefaultConfig())`; HJC does not override CometBFT's validator-key settings or enforce a production signing mode.
+
+Review of the matching CometBFT v0.40.1 source establishes:
+
+- `priv_validator_key_file` defaults to `config/priv_validator_key.json`; the file stores the validator private key in its JSON `priv_key` field. CometBFT writes it atomically with mode `0600`.
+- `priv_validator_state_file` defaults to `data/priv_validator_state.json`. The persisted last-sign state contains height/round/step and the last signature/sign bytes; CometBFT documents this state as protection against double-signing, including a crash after signing but before the consensus message is processed. It is also written atomically with mode `0600`.
+- `priv_validator_laddr` defaults to empty. CometBFT supports an external PrivValidator process through this listener setting; this is a configuration capability, not proof that HJC has deployed or tested a remote signer or HSM.
+- CometBFT's generated config directories use mode `0700`. This does not prove the permissions, ownership, encryption, backup, or host isolation of an operator's deployed node home.
+
+Matching upstream source references: [CometBFT v0.40.1 config defaults](https://github.com/cometbft/cometbft/blob/v0.40.1/config/config.go), [generated config template](https://github.com/cometbft/cometbft/blob/v0.40.1/config/toml.go), and [FilePV persistence and signing-state logic](https://github.com/cometbft/cometbft/blob/v0.40.1/privval/file.go).
+
+### Validator custody implications and required evidence
+
+The consensus private key and its last-sign state are distinct from the Cosmos SDK account keyring and from the encrypted legacy HJC wallet. Protecting only the private key is insufficient: a stale or missing signing-state restore can undermine CometBFT's double-sign protection. Production backups must therefore be designed and tested as a coordinated recovery procedure for the key, signing state, node identity, and chain data, with an explicit rule preventing two active signers for one validator identity. Never restore a validator onto a second live node or reset its signing state as a routine recovery step.
+
+Before production validator custody can pass, obtain deployment-specific evidence for: (1) dedicated non-root service identity and restrictive ownership/modes for the node home and secret files; (2) encrypted, access-controlled, offline backups and a restore drill on an isolated non-signing environment; (3) preservation and consistency of last-sign state across crash/recovery; (4) documented key generation, rotation, compromise, and validator replacement procedures; and (5) network isolation of any external signer endpoint. Evaluate remote signing/HSM only after selecting a supported signer and validating its compatibility and operational recovery model. No production key, seed, or secret should be committed to this repository or CI artifacts.
+
+**Disposition:** source-level behavior is now verified against the exact CometBFT version. Production permissions, backup/recovery, single-signer enforcement, remote signer/HSM, and operational drills remain **REVIEW / NOT VERIFIED**. This source review does not close the production validator-key custody finding.
