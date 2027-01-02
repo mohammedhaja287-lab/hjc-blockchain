@@ -183,7 +183,43 @@ func validateHJCModuleManager(manager *module.Manager) error {
 	if err := validateHJCModuleImplementations(manager.Modules); err != nil {
 		return fmt.Errorf("invalid HJC module manager: %w", err)
 	}
+
+	expected := DefaultHJCModuleManagerOrder()
+	orders := []struct {
+		name     string
+		actual   []string
+		expected []string
+	}{
+		{name: "pre-block", actual: manager.OrderPreBlockers, expected: expected.PreBlockers},
+		{name: "begin-block", actual: manager.OrderBeginBlockers, expected: expected.BeginBlockers},
+		{name: "end-block", actual: manager.OrderEndBlockers, expected: expected.EndBlockers},
+		{name: "init-genesis", actual: manager.OrderInitGenesis, expected: expected.InitGenesis},
+		{name: "export-genesis", actual: manager.OrderExportGenesis, expected: expected.ExportGenesis},
+	}
+	for _, order := range orders {
+		if !equalHJCModuleOrder(order.actual, order.expected) {
+			return fmt.Errorf("HJC %s module order was modified: got %v, expected %v", order.name, order.actual, order.expected)
+		}
+	}
+	if len(manager.OrderMigrations) != 0 {
+		return fmt.Errorf("HJC migration module order must remain the SDK default until a release-specific order is reviewed")
+	}
+	if len(manager.OrderPrepareCheckStaters) != 0 || len(manager.OrderPrecommiters) != 0 {
+		return fmt.Errorf("HJC prepare-check-state and precommit module orders are not approved")
+	}
 	return nil
+}
+
+func equalHJCModuleOrder(actual, expected []string) bool {
+	if len(actual) != len(expected) {
+		return false
+	}
+	for i := range expected {
+		if actual[i] != expected[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // ConfigureHJCModuleManager applies the canonical HJC lifecycle order and
