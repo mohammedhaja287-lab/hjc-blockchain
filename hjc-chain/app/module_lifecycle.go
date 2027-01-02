@@ -23,7 +23,7 @@ func (app *HJCApp) initializeHJCModuleManager(modules ...module.AppModule) error
 	if app.ModuleManager != nil {
 		return fmt.Errorf("HJC module manager is already initialized")
 	}
-	if app.StakingKeeper == nil || app.UpgradeKeeper == nil {
+	if app.StakingKeeper == nil || app.upgradeKeeper == nil {
 		return fmt.Errorf("initialize HJC module keepers before the module manager")
 	}
 	if app.Encoding.Codec == nil || app.Encoding.InterfaceRegistry == nil {
@@ -56,7 +56,7 @@ func (app *HJCApp) initializeHJCModuleManager(modules ...module.AppModule) error
 	app.Configurator = configurator
 
 	// Install the guarded initializer before the application can accept genesis.
-	app.SetInitChainer(NewHJCInitChainer(app.Encoding.Codec, manager, app.UpgradeKeeper))
+	app.SetInitChainer(NewHJCInitChainer(app.Encoding.Codec, manager, app.upgradeKeeper))
 	app.SetPreBlocker(app.PreBlocker)
 	app.SetBeginBlocker(app.BeginBlocker)
 	app.SetEndBlocker(app.EndBlocker)
