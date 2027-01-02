@@ -239,7 +239,7 @@ func processSignedTransaction(tx SignedTransaction) bool {
 	return true
 }
 
-func main() {
+func runLegacyDemo() {
 	if err := loadState(); err != nil {
 		fmt.Println("HJC storage error:", err)
 		return
@@ -321,4 +321,11 @@ func main() {
 	}
 
 	fmt.Println("\nHJC state saved in transactions.json")
+}
+
+
+// main deliberately disables the historical in-memory prototype. Production
+// nodes must be started with the Cosmos SDK daemon in ./cmd/hjcd.
+func main() {
+	fmt.Fprintln(os.Stderr, "The legacy HJC prototype is disabled. Use: go run ./cmd/hjcd")
 }
