@@ -4,7 +4,13 @@ set -Eeuo pipefail
 CHAIN_ID="${HJC_TESTNET_CHAIN_ID:-hjc-testnet-1}"
 VALIDATORS=4
 TARGET_HEIGHT="${HJC_TESTNET_TARGET_HEIGHT:-6}"
-ROOT="${HJC_TESTNET_HOME:-$(mktemp -d)}"
+if [[ -n "${HJC_TESTNET_HOME:-}" ]]; then
+  ROOT="$HJC_TESTNET_HOME"
+  ROOT_IS_TEMP=false
+else
+  ROOT="$(mktemp -d)"
+  ROOT_IS_TEMP=true
+fi
 KEEP_HOME="${HJC_TESTNET_KEEP_HOME:-false}"
 HJCD="${HJCD:-}"
 
@@ -17,13 +23,14 @@ if [[ ! -x "$HJCD" ]]; then
   exit 1
 fi
 
-declare -a HOMES PIDS NODE_IDS P2P_PORTS RPC_PORTS
+declare -a HOMES PIDS NODE_IDS P2P_PORTS RPC_PORTS GRPC_PORTS
 for i in $(seq 0 $((VALIDATORS - 1))); do
   HOMES[$i]="$ROOT/node$i"
   PIDS[$i]=""
   NODE_IDS[$i]=""
   P2P_PORTS[$i]=$((26656 + i * 10))
   RPC_PORTS[$i]=$((26657 + i * 10))
+  GRPC_PORTS[$i]=$((9090 + i * 10))
 done
 
 cleanup() {
@@ -38,7 +45,7 @@ cleanup() {
       wait "${PIDS[$i]}" 2>/dev/null || true
     fi
   done
-  if [[ "$KEEP_HOME" != "true" ]]; then
+  if [[ "$ROOT_IS_TEMP" == "true" && "$KEEP_HOME" != "true" ]]; then
     rm -rf "$ROOT"
   else
     echo "Private testnet artifacts retained at: $ROOT"
@@ -205,6 +212,7 @@ wait_for_tx() {
 
 echo "Stage 4 private testnet: initializing $VALIDATORS validators on $CHAIN_ID"
 mkdir -p "$ROOT"
+ROOT="$(cd "$ROOT" && pwd)"
 
 # Each validator gets an independent node key and CometBFT private validator key.
 for i in $(seq 0 $((VALIDATORS - 1))); do
@@ -258,6 +266,8 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
   set_toml "p2p" "pex" "false" bool "${HOMES[$i]}/config/config.toml"
   set_toml "p2p" "addr_book_strict" "false" bool "${HOMES[$i]}/config/config.toml"
   set_toml "consensus" "timeout_commit" "5s" string "${HOMES[$i]}/config/config.toml"
+  set_toml "grpc" "address" "127.0.0.1:${GRPC_PORTS[$i]}" string "${HOMES[$i]}/config/app.toml"
+  set_toml "api" "enable" "false" bool "${HOMES[$i]}/config/app.toml"
   start_node "$i"
 done
 
