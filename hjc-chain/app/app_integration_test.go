@@ -8,6 +8,7 @@ import (
 	"cosmossdk.io/log/v2"
 	dbm "github.com/cosmos/cosmos-db"
 	"github.com/cosmos/cosmos-sdk/testutil"
+	sdkante "github.com/cosmos/cosmos-sdk/x/auth/ante"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/spf13/viper"
 	protov2 "google.golang.org/protobuf/proto"
@@ -60,7 +61,7 @@ func TestNewHJCAppConstructsCompleteApplication(t *testing.T) {
 	}
 }
 
-func TestHJCAnteHandlerRejectsNonSignableTransactionType(t *testing.T) {
+func TestHJCSetPubKeyAnteDecoratorRejectsNonSignableTransactionType(t *testing.T) {
 	opts := viper.New()
 	opts.Set("home", t.TempDir())
 	hjc, err := NewHJCApp(log.NewNopLogger(), dbm.NewMemDB(), opts, t.TempDir(), nil)
@@ -69,7 +70,10 @@ func TestHJCAnteHandlerRejectsNonSignableTransactionType(t *testing.T) {
 	}
 
 	ctx := testutil.DefaultContextWithKeys(NewHJCStoreKeys(), nil, nil)
-	_, err = hjc.AnteHandler()(ctx, malformedAnteTx{}, false)
+	_, err = sdkante.NewSetPubKeyDecorator(hjc.AccountKeeper).AnteHandle(ctx, malformedAnteTx{}, false, func(ctx sdk.Context, tx sdk.Tx, simulate bool) (sdk.Context, error) {
+		t.Fatal("non-signable transaction reached the next ante decorator")
+		return ctx, nil
+	})
 	if err == nil || !strings.Contains(err.Error(), "invalid tx type") {
 		t.Fatalf("expected SDK ante handler to reject a transaction without signature-verification support, got %v", err)
 	}
