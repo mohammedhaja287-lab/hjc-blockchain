@@ -40,8 +40,12 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
   GRPC_PORTS[$i]=$((9090 + i * 10))
 done
 
+SYNC_PID=""
 cleanup() {
   local i
+  if [[ -n "$SYNC_PID" ]] && kill -0 "$SYNC_PID" 2>/dev/null; then
+    kill -TERM "$SYNC_PID" 2>/dev/null || true
+  fi
   for i in $(seq 0 $((VALIDATORS - 1))); do
     if [[ -n "${PIDS[$i]:-}" ]] && kill -0 "${PIDS[$i]}" 2>/dev/null; then
       kill -TERM "${PIDS[$i]}" 2>/dev/null || true
@@ -493,5 +497,73 @@ done
 restored_hash="$(app_hash_at 0 "$restore_common")"
 [[ "$restored_hash" == "$restore_reference_hash" ]] || fail "restored validator AppHash mismatch after catch-up"
 echo "PASS: validator 0 cold backup restored (sha256 $backup_checksum) and rejoined at height $restore_common with matching AppHash"
+
+
+# Prove real CometBFT state-sync bootstrap on a fresh, non-validator node.
+# The app snapshot interval is configured above; the observer starts with an
+# empty data directory and must recover from peer-served snapshots, not block
+# sync from genesis.
+sync_source_height="$(common_height)"
+(( sync_source_height >= 8 )) || fail "network height too low for state-sync snapshot test"
+sync_trust_height=$((sync_source_height - 4))
+sync_trust_hash="$(curl --fail --silent "$(rpc_url 0)/commit?height=$sync_trust_height" |
+  jq -er '.result.signed_header.commit.block_id.hash')"
+[[ "$sync_trust_hash" =~ ^[A-Fa-f0-9]{64}$ ]] || fail "could not obtain trusted CometBFT block hash"
+
+SYNC_HOME="$ROOT/state-sync-observer"
+SYNC_RPC_PORT=26697
+SYNC_P2P_PORT=26696
+"$HJCD" init hjc-state-sync-observer --chain-id "$CHAIN_ID" --home "$SYNC_HOME" >/dev/null
+cp "\${HOMES[0]}/config/genesis.json" "$SYNC_HOME/config/genesis.json"
+SYNC_NODE_ID="$("$HJCD" comet show-node-id --home "$SYNC_HOME")"
+[[ -n "$SYNC_NODE_ID" ]] || fail "could not read state-sync observer node ID"
+set_toml "rpc" "laddr" "tcp://127.0.0.1:$SYNC_RPC_PORT" string "$SYNC_HOME/config/config.toml"
+set_toml "p2p" "laddr" "tcp://127.0.0.1:$SYNC_P2P_PORT" string "$SYNC_HOME/config/config.toml"
+set_toml "p2p" "pex" "false" bool "$SYNC_HOME/config/config.toml"
+set_toml "p2p" "addr_book_strict" "false" bool "$SYNC_HOME/config/config.toml"
+set_toml "p2p" "allow_duplicate_ip" "true" bool "$SYNC_HOME/config/config.toml"
+set_toml "p2p" "persistent_peers" "\${NODE_IDS[0]}@127.0.0.1:\${P2P_PORTS[0]},\${NODE_IDS[1]}@127.0.0.1:\${P2P_PORTS[1]},\${NODE_IDS[2]}@127.0.0.1:\${P2P_PORTS[2]}" string "$SYNC_HOME/config/config.toml"
+set_toml "statesync" "enable" "true" bool "$SYNC_HOME/config/config.toml"
+set_toml "statesync" "rpc_servers" "127.0.0.1:\${RPC_PORTS[0]},127.0.0.1:\${RPC_PORTS[1]}" string "$SYNC_HOME/config/config.toml"
+set_toml "statesync" "trust_height" "$sync_trust_height" int "$SYNC_HOME/config/config.toml"
+set_toml "statesync" "trust_hash" "$sync_trust_hash" string "$SYNC_HOME/config/config.toml"
+set_toml "statesync" "trust_period" "168h0m0s" string "$SYNC_HOME/config/config.toml"
+set_toml "statesync" "discovery_time" "10s" string "$SYNC_HOME/config/config.toml"
+set_toml "statesync" "chunk_request_timeout" "10s" string "$SYNC_HOME/config/config.toml"
+set_toml "statesync" "chunk_fetchers" "4" int "$SYNC_HOME/config/config.toml"
+
+"$HJCD" start --home "$SYNC_HOME" --minimum-gas-prices 0uhjc --log_level info \
+  --grpc-web.enable=false --rpc.pprof_laddr "127.0.0.1:6090" >>"$ROOT/state-sync.log" 2>&1 &
+SYNC_PID=$!
+sync_rpc="http://127.0.0.1:$SYNC_RPC_PORT"
+state_sync_passed=false
+for attempt in $(seq 1 240); do
+  status_json="$(curl --fail --silent "$sync_rpc/status" 2>/dev/null || true)"
+  if [[ -n "$status_json" ]]; then
+    sync_height="$(jq -r '.result.sync_info.latest_block_height // "0" | tonumber' <<<"$status_json" 2>/dev/null || echo 0)"
+    sync_earliest="$(jq -r '.result.sync_info.earliest_block_height // "0" | tonumber' <<<"$status_json" 2>/dev/null || echo 0)"
+    sync_catching_up="$(jq -r '.result.sync_info.catching_up // true' <<<"$status_json")"
+    if (( sync_height > sync_trust_height && sync_earliest > 1 )) && [[ "$sync_catching_up" == "false" ]]; then
+      state_sync_passed=true
+      break
+    fi
+  fi
+  if ! kill -0 "$SYNC_PID" 2>/dev/null; then
+    fail "state-sync observer process exited before completing bootstrap"
+  fi
+  sleep 1
+done
+[[ "$state_sync_passed" == "true" ]] || fail "fresh observer did not complete state-sync bootstrap (requires height > trusted height, earliest height > 1, catching_up=false)"
+
+sync_height="$(curl --fail --silent "$sync_rpc/status" | jq -er '.result.sync_info.latest_block_height | tonumber')"
+sync_earliest="$(curl --fail --silent "$sync_rpc/status" | jq -er '.result.sync_info.earliest_block_height | tonumber')"
+sync_app_hash="$(curl --fail --silent "$sync_rpc/commit?height=$sync_height" | jq -er '.result.signed_header.header.app_hash')"
+source_app_hash="$(app_hash_at 0 "$sync_height")"
+[[ "$sync_app_hash" == "$source_app_hash" ]] || fail "state-sync observer AppHash differs from source validators at height $sync_height"
+sync_supply="$("$HJCD" query bank total-supply-of uhjc --home "$SYNC_HOME" \
+  --node "tcp://127.0.0.1:$SYNC_RPC_PORT" --height "$sync_height" --output json |
+  jq -er 'select(.amount.denom == "uhjc") | .amount.amount | tonumber')"
+(( sync_supply <= 21000000000000 )) || fail "state-sync observer reports supply above the HJC maximum"
+echo "PASS: fresh non-validator bootstrapped by CometBFT state sync (earliest height $sync_earliest), AppHash matched at height $sync_height, supply $sync_supply uhjc"
 
 echo "PASS: private testnet uses loopback RPC/P2P, persistent peers, 5s commit timeout, and 4 MiB max block bytes"
