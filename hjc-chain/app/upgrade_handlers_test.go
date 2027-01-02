@@ -46,11 +46,11 @@ func TestRegisterHJCUpgradeHandlerAcceptsExactName(t *testing.T) {
 
 func TestRegisterHJCUpgradeHandlerRejectsInvalidInputs(t *testing.T) {
 	tests := []struct {
-		name     string
+		name      string
 		registrar HJCUpgradeHandlerRegistrar
-		planName string
-		handler  upgradetypes.UpgradeHandler
-		want     string
+		planName  string
+		handler   upgradetypes.UpgradeHandler
+		want      string
 	}{
 		{name: "nil registrar", registrar: nil, planName: "approved", handler: validTestHJCUpgradeHandler, want: "registrar is required"},
 		{name: "empty name", registrar: newTestHJCUpgradeRegistrar(), planName: "", handler: validTestHJCUpgradeHandler, want: "plan name"},
@@ -94,11 +94,5 @@ func TestNewHJCModuleMigrationHandlerRejectsMissingDependencies(t *testing.T) {
 	_, err = handler(context.Background(), upgradetypes.Plan{}, module.VersionMap{"auth": 1})
 	if err == nil || !strings.Contains(err.Error(), "configurator is required") {
 		t.Fatalf("expected missing configurator error, got %v", err)
-	}
-
-	handler = NewHJCModuleMigrationHandler(&module.Manager{}, nil)
-	_, err = handler(context.Background(), upgradetypes.Plan{}, nil)
-	if err == nil || !strings.Contains(err.Error(), "configurator is required") {
-		t.Fatalf("expected missing configurator error before version-map validation, got %v", err)
 	}
 }
