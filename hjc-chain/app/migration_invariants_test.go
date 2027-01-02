@@ -54,9 +54,9 @@ func TestNewHJCGuardedModuleMigrationHandlerRejectsNilInvariant(t *testing.T) {
 }
 
 type testHJCBankSupplyReader struct {
-	coin       sdk.Coin
-	lastDenom  string
-	readCount  int
+	coin      sdk.Coin
+	lastDenom string
+	readCount int
 }
 
 func (r *testHJCBankSupplyReader) GetSupply(_ context.Context, denom string) sdk.Coin {
