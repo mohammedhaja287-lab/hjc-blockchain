@@ -143,3 +143,54 @@ func TestEncryptedWalletRejectsLegacyPlaintext(t *testing.T) {
 		t.Fatal("legacy plaintext wallet was accepted")
 	}
 }
+
+func TestEncryptedWalletRejectsMalformedEnvelope(t *testing.T) {
+	wallet, err := GenerateWallet()
+	if err != nil { t.Fatal(err) }
+	path := filepath.Join(t.TempDir(), "wallet.json")
+	password := []byte("malformed-test-password")
+	if err := SaveWallet(path, wallet, password); err != nil { t.Fatal(err) }
+	original, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+	var envelope encryptedWalletFile
+	if err := json.Unmarshal(original, &envelope); err != nil { t.Fatal(err) }
+	cases := []struct{name string; mutate func(*encryptedWalletFile)}{
+		{"unsupported version", func(e *encryptedWalletFile) { e.Version++ }},
+		{"invalid salt", func(e *encryptedWalletFile) { e.Salt = []byte("short") }},
+		{"invalid nonce", func(e *encryptedWalletFile) { e.Nonce = []byte("short") }},
+		{"truncated ciphertext", func(e *encryptedWalletFile) { e.Ciphertext = []byte{1} }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bad := envelope
+			bad.Salt = append([]byte(nil), envelope.Salt...)
+			bad.Nonce = append([]byte(nil), envelope.Nonce...)
+			bad.Ciphertext = append([]byte(nil), envelope.Ciphertext...)
+			tc.mutate(&bad)
+			data, err := json.Marshal(bad)
+			if err != nil { t.Fatal(err) }
+			if err := os.WriteFile(path, data, 0600); err != nil { t.Fatal(err) }
+			if _, err := LoadWallet(path, password); err == nil { t.Fatal("malformed envelope accepted") }
+		})
+	}
+}
+
+func TestEncryptedWalletRejectsOversizedFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "wallet.json")
+	if err := os.WriteFile(path, bytes.Repeat([]byte("x"), maxWalletFileSize+1), 0600); err != nil { t.Fatal(err) }
+	if _, err := LoadWallet(path, []byte("oversized-test-password")); err == nil { t.Fatal("oversized wallet accepted") }
+}
+
+func TestEncryptedWalletReplacesExistingFile(t *testing.T) {
+	first, err := GenerateWallet()
+	if err != nil { t.Fatal(err) }
+	second, err := GenerateWallet()
+	if err != nil { t.Fatal(err) }
+	path := filepath.Join(t.TempDir(), "wallet.json")
+	password := []byte("replace-test-password")
+	if err := SaveWallet(path, first, password); err != nil { t.Fatal(err) }
+	if err := SaveWallet(path, second, password); err != nil { t.Fatal(err) }
+	loaded, err := LoadWallet(path, password)
+	if err != nil { t.Fatal(err) }
+	if loaded.Address != second.Address { t.Fatal("existing wallet was not replaced atomically") }
+}
