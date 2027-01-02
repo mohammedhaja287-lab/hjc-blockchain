@@ -52,6 +52,9 @@ func newHJCLifecycleGenesis(t *testing.T, app *HJCApp, sender, recipient sdk.Acc
 	}
 	genesis[authtypes.ModuleName] = raw
 
+	stakingGenesis := stakingtypes.DefaultGenesisState()
+	stakingGenesis.Params.BondDenom = BaseDenom
+
 	// InitGenesis must establish a real bonded validator backed by a
 	// delegation at or above the SDK power-reduction threshold. An empty
 	// staking genesis is rejected by the staking module before BaseApp can
@@ -87,7 +90,7 @@ func newHJCLifecycleGenesis(t *testing.T, app *HJCApp, sender, recipient sdk.Acc
 
 	bankGenesis := banktypes.DefaultGenesisState()
 	bondedPoolAddress := authtypes.NewModuleAddress(stakingtypes.BondedPoolName).String()
-	senderGenesisBalance := sdkmath.NewInt(lifecycleTestFunds).Add(stake)
+	senderGenesisBalance := sdkmath.NewInt(lifecycleTestFunds)
 	bankGenesis.Balances = []banktypes.Balance{
 		{
 			Address: sender.String(),
@@ -104,9 +107,6 @@ func newHJCLifecycleGenesis(t *testing.T, app *HJCApp, sender, recipient sdk.Acc
 		t.Fatalf("marshal bank genesis: %v", err)
 	}
 	genesis[banktypes.ModuleName] = raw
-
-	stakingGenesis := stakingtypes.DefaultGenesisState()
-	stakingGenesis.Params.BondDenom = BaseDenom
 
 	mintGenesis := minttypes.DefaultGenesisState()
 	mintGenesis.Params.MintDenom = BaseDenom
@@ -237,13 +237,12 @@ func TestHJCBaseAppSignedTransactionCommitRestartAndReplayProtection(t *testing.
 	priv := secp256k1.GenPrivKey()
 	sender := sdk.AccAddress(priv.PubKey().Address())
 	recipient := sdk.AccAddress(make([]byte, 20))
-	appState := newHJCLifecycleGenesis(t, app, sender, recipient, priv.PubKey())
-
-	// Initialize the mounted multistore before InitChain. BaseApp's store
-	// loader establishes the cache multistore used by module InitGenesis.
+	// Initialize the mounted multistore before building genesis. The test
+	// uses the real staking keeper to calculate the chain's power threshold.
 	if err := app.LoadLatestVersion(); err != nil {
 		t.Fatalf("load empty HJC multistore before genesis initialization: %v", err)
 	}
+	appState := newHJCLifecycleGenesis(t, app, sender, recipient, priv.PubKey())
 
 	if _, err := app.InitChain(&abci.RequestInitChain{
 		Time:          time.Now().UTC(),
