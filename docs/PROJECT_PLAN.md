@@ -32,3 +32,15 @@ Stage 6: Public launch review
 ## 6. Project Goal
 Build an independent blockchain with HJC
 as its native cryptocurrency.
+
+
+## 7. Current Status (2027-01-02)
+
+- Stage 1 — Research and architecture: complete.
+- Stage 2 — Build blockchain application: complete and CI-verified.
+- Stage 3 — Implement HJC native coin: code milestone complete and CI-verified on `stage-3-hjc-native-coin`; PR #1 remains open, draft, and unmerged.
+- Stage 4 — Private testnet: in progress on `stage-4-private-testnet`. The first deliverable is a reproducible four-validator local testnet and dedicated CI verification.
+- Stage 5 — Security audits: pending.
+- Stage 6 — Public launch review: pending.
+
+Stage 3 completion does not mean production launch readiness. Production allocations, issuance/reward policy, fee/gas policy, and production chain ID remain explicitly deferred. Automatic minting stays disabled until issuance policy is approved.
