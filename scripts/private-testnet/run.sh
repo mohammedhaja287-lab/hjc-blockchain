@@ -390,11 +390,32 @@ for attempt in $(seq 1 120); do
 done
 height="$(node_height 3)"
 (( height >= current )) || fail "validator 3 did not catch up after restart"
+
+# Catch-up alone does not prove that the restarted node has re-established
+# its P2P links. Wait for the complete peer mesh to reconnect on every node.
+mesh_reconnected=false
+for attempt in $(seq 1 120); do
+  all_connected=true
+  for i in $(seq 0 $((VALIDATORS - 1))); do
+    peers="$(node_peers "$i" 2>/dev/null || echo 0)"
+    if (( peers < VALIDATORS - 1 )); then
+      all_connected=false
+      break
+    fi
+  done
+  if [[ "$all_connected" == "true" ]]; then
+    mesh_reconnected=true
+    break
+  fi
+  sleep 1
+done
+[[ "$mesh_reconnected" == "true" ]] || fail "persistent peer mesh did not fully reconnect after validator 3 restart"
+
 recovered_common="$(common_height)"
 reference_hash="$(app_hash_at 0 "$recovered_common")"
 for i in $(seq 1 $((VALIDATORS - 1))); do
   hash="$(app_hash_at "$i" "$recovered_common")"
   [[ "$hash" == "$reference_hash" ]] || fail "post-recovery AppHash mismatch at node $i"
 done
-echo "PASS: validator 3 rejoined; all four validators converged at height $recovered_common"
+echo "PASS: validator 3 rejoined, all peer links reconnected, and all four validators converged at height $recovered_common"
 echo "PASS: private testnet uses loopback RPC/P2P, persistent peers, 5s commit timeout, and 4 MiB max block bytes"
