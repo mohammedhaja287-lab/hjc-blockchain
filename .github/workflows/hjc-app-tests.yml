@@ -285,6 +285,16 @@ jobs:
           echo "PASS: AppHash unchanged: $before_app_hash"
           echo "PASS: sender and recipient balances, total supply, and validator set unchanged"
           echo "PASS: daemon restarted and continued block production: $committed_height -> $recovered_height"
+      - name: Run four-validator Stage 4 integration harness
+        run: bash scripts/stage4-four-validator.sh "$RUNNER_TEMP/hjcd" "$RUNNER_TEMP/hjc-four-validator-evidence"
+      - name: Upload four-validator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hjc-four-validator-evidence
+          path: ${{ runner.temp }}/hjc-four-validator-evidence/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload HJC smoke-test evidence
         if: always()
         uses: actions/upload-artifact@v4
