@@ -93,6 +93,23 @@ func TestRegisterHJCUpgradeHandlerRejectsDuplicateWithoutReplacing(t *testing.T)
 	}
 }
 
+func TestNewHJCModuleMigrationHandlerRejectsUnknownSourceModuleVersion(t *testing.T) {
+	opts := viper.New()
+	opts.Set("home", t.TempDir())
+	hjc, err := NewHJCApp(log.NewNopLogger(), dbm.NewMemDB(), opts, t.TempDir(), nil)
+	if err != nil {
+		t.Fatalf("construct HJC application: %v", err)
+	}
+
+	fromVM := hjc.moduleManager.GetVersionMap()
+	fromVM["unreviewed-module"] = 1
+	handler := NewHJCModuleMigrationHandler(hjc.moduleManager, hjc.configurator)
+	_, err = handler(context.Background(), upgradetypes.Plan{}, fromVM)
+	if err == nil || !strings.Contains(err.Error(), "unknown HJC source module version") {
+		t.Fatalf("expected unknown source module version to be rejected, got %v", err)
+	}
+}
+
 func TestNewHJCModuleMigrationHandlerRejectsMissingDependencies(t *testing.T) {
 	handler := NewHJCModuleMigrationHandler(nil, nil)
 	_, err := handler(context.Background(), upgradetypes.Plan{}, module.VersionMap{"auth": 1})
