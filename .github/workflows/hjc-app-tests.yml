@@ -43,22 +43,25 @@ jobs:
           printf "Files requiring gofmt:\n%s\n" "$files"
           if [[ -n "$files" ]]; then gofmt -d $files; fi
           test -z "$files"
-      - name: Resolve Go dependencies and test IAVL recovery
+      - name: Verify committed Go dependencies and test IAVL recovery
         run: |
           set -euo pipefail
+          test -s go.mod
+          test -s go.sum
           go mod tidy
           git diff --check
-          test -s go.sum
-          echo "Resolved module manifest changes:"
-          git diff --stat -- go.mod go.sum
+          if ! git diff --exit-code -- go.mod go.sum; then
+            echo "::error::go.mod or go.sum is not reproducible from the committed dependency graph. Run 'go mod tidy' locally and commit both manifests."
+            exit 1
+          fi
           go test -count=1 -v ./app -run '^(TestGoLevelDBPreservesEmptyIAVLRootAfterReopen|TestGoLevelDBPreservesAllHJCModuleIAVLRootsAfterReopen)$'
-      - name: Verify and retain resolved Go dependency checksums
+      - name: Verify committed Go dependency checksums
         run: |
           set -euo pipefail
           go mod verify
           test -s go.sum
-          echo "PASS: go.sum generated and Go modules verified"
-      - name: Upload resolved Go dependency checksums
+          echo "PASS: committed go.sum exists, manifests are tidy, and Go modules verify"
+      - name: Upload committed Go dependency checksums
         uses: actions/upload-artifact@v4
         with:
           name: hjc-go-dependency-manifests
