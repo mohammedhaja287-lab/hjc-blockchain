@@ -20,10 +20,10 @@ Files inspected:
 - Wallet private-key JSON is encrypted with AES-256-GCM.
 - Key derivation uses PBKDF2-HMAC-SHA256 with a random 16-byte salt and 600,000 iterations.
 - GCM uses a fresh random nonce and fixed version-specific additional authenticated data.
-- Wallet writes use a same-directory temporary file, mode 0600, file sync, and atomic rename.
-- Loading checks envelope version, salt and nonce lengths, authentication, key-pair consistency, and address derivation.
+- Wallet writes use a same-directory temporary file, mode 0600, file sync, atomic rename, and containing-directory sync.
+- Loading uses a 1 MiB bounded read and checks envelope version, salt and nonce lengths, authentication, key-pair consistency, and address derivation.
 - The loader rejects legacy plaintext wallet JSON.
-- Tests are present for round-trip, wrong password, tampering, file permissions, short passwords, plaintext rejection, and message signatures.
+- Tests cover round-trip, wrong password, tampering, file permissions, short passwords, plaintext rejection, malformed envelopes, oversized files, replacement of an existing wallet, and message signatures.
 - The root-level legacy executable's `main` exits with a warning and directs operators to `./cmd/hjcd`.
 - The CI workflow includes `go test -race -count=1 ./...`, `go vet ./...`, and `go build ./...`.
 
@@ -31,10 +31,10 @@ Files inspected:
 
 1. **Production validator key custody:** The encrypted legacy wallet is not the CometBFT validator signing-key lifecycle. Audit keyring backend selection, file permissions, backups, key rotation, remote signer/HSM options, and operational recovery separately.
 2. **Peer and transport security:** This change does not establish peer authentication, secure transport configuration, firewall policy, or validator admission controls.
-3. **Dependency reproducibility:** The branch has no committed `hjc-chain/go.sum` at the inspected ref. CI runs `go mod tidy` and `go mod verify` and uploads a generated checksum artifact, but a generated artifact is not a committed dependency lock/checksum baseline. Commit and review the resolved `go.sum`, then verify the workflow does not silently change module metadata.
+3. **Dependency reproducibility:** The branch has no committed `hjc-chain/go.sum` at the inspected ref. CI is being used to generate and verify the dependency checksums; the generated file must still be committed and the workflow must then require it and detect any unexpected module metadata changes.
 4. **Password strength and lifecycle:** A 12-byte minimum is only a length check, not an entropy guarantee. Document a high-entropy passphrase policy, avoid logging or persisting passwords, and define secure recovery/rotation procedures.
 5. **Durability and filesystem assumptions:** The file is synced before rename, but the containing directory is not synced after rename. Review crash-durability requirements and platform/filesystem behavior before relying on this file format for critical custody.
-6. **Negative-path coverage:** Add tests for unsupported versions, malformed salt/nonce/ciphertext, truncated files, write/rename failures, replacement of an existing wallet, and preservation of the prior wallet when a save fails.
+6. **Negative-path coverage:** Unsupported versions, malformed salt/nonce/ciphertext, oversized input, and existing-file replacement now have tests. Add deterministic write/rename-failure injection and prove the previous wallet remains intact on failure.
 7. **Application-level security:** Separately verify consensus-enforced maximum supply, transaction authorization/ante handling, replay protection, and state persistence/recovery on the Cosmos SDK application path. The root legacy prototype is not evidence for these controls.
 
 ## Interim disposition
@@ -44,6 +44,6 @@ Files inspected:
 - Production validator key management: **REVIEW**.
 - Peer/network security: **REVIEW**.
 - Dependency checksum baseline: **REVIEW**.
-- Overall Stage 5: **NOT YET VERIFIED**.
+- Overall Stage 5: **NOT YET VERIFIED** (latest CI pending).
 
 Do not merge PR #4 or describe HJC as production-ready based on this interim review. Re-run and inspect CI on the latest PR head, address the open items, and obtain an independent security review before production use.
