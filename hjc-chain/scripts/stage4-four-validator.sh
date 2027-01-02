@@ -6,6 +6,8 @@ EVIDENCE="${2:?usage: stage4-four-validator.sh /path/to/hjcd /path/to/evidence-d
 CHAIN_ID="hjc-stage4-local-1"
 BASE_PORT=27600
 mkdir -p "$EVIDENCE"
+WORK_ROOT="${EVIDENCE}.private"
+mkdir -p "$WORK_ROOT"
 declare -a HOMES PIDS NODE_IDS ADDRESSES RPC_PORTS P2P_PORTS
 cleanup() {
   local rc=$?
@@ -17,23 +19,26 @@ cleanup() {
   for pid in "${PIDS[@]:-}"; do
     if [[ -n "$pid" ]]; then wait "$pid" 2>/dev/null || true; fi
   done
+  rm -rf "$WORK_ROOT"
   echo "four-validator harness exit=$rc evidence=$EVIDENCE"
 }
 trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 for i in 0 1 2 3; do
-  home="$EVIDENCE/node-$i"
+  home="$WORK_ROOT/node-$i"
   HOMES[$i]="$home"
   RPC_PORTS[$i]=$((BASE_PORT + i * 10))
   P2P_PORTS[$i]=$((BASE_PORT + i * 10 + 1))
   mkdir -p "$home"
-  "$HJCD" init "hjc-stage4-validator-$i" --chain-id "$CHAIN_ID" --home "$home" >"$EVIDENCE/init-$i.log" 2>&1
-  "$HJCD" keys add validator --keyring-backend test --home "$home" >"$EVIDENCE/key-$i.log" 2>&1
+  "$HJCD" init "hjc-stage4-validator-$i" --chain-id "$CHAIN_ID" --home "$home" >"$WORK_ROOT/init-$i.log" 2>&1
+  "$HJCD" keys add validator --keyring-backend test --home "$home" >"$WORK_ROOT/key-$i.log" 2>&1
   ADDRESSES[$i]="$("$HJCD" keys show validator -a --keyring-backend test --home "$home")"
   NODE_IDS[$i]="$("$HJCD" comet show-node-id --home "$home")"
   [[ -n "${ADDRESSES[$i]}" && -n "${NODE_IDS[$i]}" ]] || fail "node $i key or node ID missing"
-  [[ ! " ${NODE_IDS[*]:-} " =~ " ${NODE_IDS[$i]} " ]] || fail "duplicate CometBFT node ID"
+  for prior in $(seq 0 $((i - 1))); do
+    [[ "${NODE_IDS[$prior]}" != "${NODE_IDS[$i]}" ]] || fail "duplicate CometBFT node ID"
+  done
   echo "Prepared node $i: account=${ADDRESSES[$i]} node_id=${NODE_IDS[$i]}"
 done
 
@@ -47,7 +52,7 @@ for i in 1 2 3; do
 done
 
 for i in 0 1 2 3; do
-  "$HJCD" genesis gentx validator 1000000uhjc --chain-id "$CHAIN_ID" --keyring-backend test --home "${HOMES[$i]}" --moniker "hjc-stage4-validator-$i" >"$EVIDENCE/gentx-$i.log" 2>&1
+  "$HJCD" genesis gentx validator 1000000uhjc --chain-id "$CHAIN_ID" --keyring-backend test --home "${HOMES[$i]}" --moniker "hjc-stage4-validator-$i" >"$WORK_ROOT/gentx-$i.log" 2>&1
   gentx="$(find "${HOMES[$i]}/config/gentx" -maxdepth 1 -type f -name 'gentx-*.json' -print -quit)"
   [[ -s "$gentx" ]] || fail "node $i did not produce a gentx"
   if [[ "$i" -ne 0 ]]; then cp "$gentx" "${HOMES[0]}/config/gentx/"; fi
