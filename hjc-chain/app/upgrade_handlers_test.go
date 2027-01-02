@@ -130,3 +130,36 @@ func TestHJCAppRegistersUpgradeHandlerWithRealSDKKeeper(t *testing.T) {
 		t.Fatal("duplicate registration on real SDK UpgradeKeeper must fail")
 	}
 }
+
+func TestHJCAppRegistersGuardedHandlerWithLiveBankKeeper(t *testing.T) {
+	opts := viper.New()
+	opts.Set("home", t.TempDir())
+
+	hjc, err := NewHJCApp(
+		log.NewNopLogger(),
+		dbm.NewMemDB(),
+		opts,
+		t.TempDir(),
+		nil,
+	)
+	if err != nil {
+		t.Fatalf("construct HJC application: %v", err)
+	}
+	if hjc.BankKeeper == nil {
+		t.Fatal("HJC BankKeeper was not initialized")
+	}
+	if hjc.ModuleManager == nil || hjc.Configurator == nil || hjc.UpgradeKeeper == nil {
+		t.Fatal("HJC migration dependencies were not initialized")
+	}
+
+	const planName = "test-guarded-supply-plan"
+	if err := hjc.RegisterGuardedHJCUpgradeHandler(planName); err != nil {
+		t.Fatalf("register guarded handler with live HJC BankKeeper: %v", err)
+	}
+	if !hjc.UpgradeKeeper.HasHandler(planName) {
+		t.Fatal("real SDK UpgradeKeeper does not contain guarded handler")
+	}
+	if err := hjc.RegisterGuardedHJCUpgradeHandler(planName); err == nil {
+		t.Fatal("duplicate guarded handler registration must fail")
+	}
+}
