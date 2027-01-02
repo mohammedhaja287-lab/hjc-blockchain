@@ -73,6 +73,7 @@ func (app *HJCApp) InitializeHJCModuleKeepers(homePath string, skipUpgradeHeight
 		app.BankKeeper,
 		authtypes.FeeCollectorName,
 		govAuthority,
+		mintkeeper.WithMintFn(HJCNoAutomaticMintFn),
 	)
 
 	app.DistributionKeeper = distrkeeper.NewKeeper(
