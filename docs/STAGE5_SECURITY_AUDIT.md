@@ -21,13 +21,23 @@ The dependency manifest is present in the inspected branch: `hjc-chain/go.sum` e
 - Tests cover round-trip, wrong password, tampering, file permissions, short passwords, plaintext rejection, malformed envelopes, oversized files, existing-file replacement, and message signatures.
 - The root-level legacy executable exits with a warning and directs operators to `./cmd/hjcd`.
 
+## Application and node source review
+
+The following are source-level findings from the HJC SDK application and daemon on the Stage 5 branch; they are not a substitute for adversarial or deployment testing:
+
+- `NewHJCCoreKeepers` applies `EnforceHJCSupplyCap` to the bank keeper before returning it. The application passes this same restricted keeper to staking, mint, distribution, governance, and other bank-using modules. The core-keeper integration test exercises the production constructor and verifies exact-cap success and above-cap rejection.
+- `NewHJCInitChainer` is installed through `BaseApp.SetInitChainer`. It validates bank supply, staking bond denomination, mint denomination and mint maximum, and HJC denomination metadata before calling module `InitGenesis`.
+- The module manager enforces an explicit allowlist of SDK modules and checks the configured lifecycle order. Its construction rejects additional, unreviewed modules.
+- The application installs the SDK `ante.NewAnteHandler` with the account keeper, restricted bank keeper, sign-mode handler, feegrant keeper, and default signature gas consumer. This is a source-level confirmation of standard SDK transaction checks, not proof of every replay/authorization edge case.
+- The daemon exposes the SDK `keys.Commands()` and uses CometBFT `DefaultConfig()` through the server config pre-run handler. The reviewed HJC command source does not establish a production keyring backend policy, remote signer/HSM deployment, peer admission policy, or hardened transport/firewall configuration. Those remain deployment-level security requirements.
+
 ## Open security work — not passed
 
 1. **Password strength and lifecycle:** A 12-byte minimum is only a length check, not an entropy guarantee. Document a high-entropy passphrase policy, secure offline backup/recovery and rotation, and never log or persist passwords. Converting `[]byte` to `string` creates an immutable password copy that cannot be explicitly zeroed.
 2. **Write-failure safety:** Deterministic write, close, rename, and directory-sync failure-injection tests have now been added. They assert that write, close, and rename failures preserve the previous wallet, while a directory-sync failure returns an error after the replacement is already visible. These tests are pending CI execution; do not count them as passed until the new run completes.
 3. **Production validator key custody:** This encrypted legacy wallet is not the CometBFT validator signing-key lifecycle. Audit keyring backend selection, file permissions, backups, key rotation, remote signer/HSM options, and operational recovery separately.
 4. **Peer and transport security:** Audit peer authentication, secure transport configuration, firewall policy, and validator admission controls separately.
-5. **Application-level security:** Source inspection confirms the production core-keeper constructor wraps the bank keeper with `EnforceHJCSupplyCap`, and the same restricted bank keeper is passed to staking, mint, distribution, governance, and other bank-using modules. The mint keeper is configured with `HJCNoAutomaticMintFn`. A production-constructor integration test verifies minting exactly to the cap succeeds and minting above it is rejected without changing supply. Genesis validation code checks bank supply, staking denomination, mint denomination, and mint maximum; however, the complete genesis-validation invocation path, transaction ante/authorization/replay protections, and all state-recovery failure modes still require end-to-end verification. Do not infer these controls from the disabled legacy prototype.
+5. **Application-level security:** The supply-cap keeper wiring and exact-cap/over-cap integration test are source-verified; the init chainer is installed and validates genesis before module initialization; the standard SDK ante handler is installed. Remaining work is end-to-end testing of transaction authorization/replay behavior and state-recovery failure modes, plus review of custom/upgrade paths for any supply mutation bypass. Do not infer these controls from the disabled legacy prototype.
 
 ## Interim disposition
 
@@ -36,9 +46,9 @@ The dependency manifest is present in the inspected branch: `hjc-chain/go.sum` e
 - Committed dependency checksum baseline and reproducibility enforcement: **PASS in CI run #565**.
 - Password/recovery operational guidance: **DOCUMENTED; code-level password-memory limitation remains REVIEW**.
 - Deterministic write/close/rename/directory-sync failure tests: **PASS in CI run #565**.
-- Production validator key management: **REVIEW**.
-- Peer/network security: **REVIEW**.
-- Cosmos SDK supply-cap wiring: **SOURCE REVIEW PASS + integration test PASS**; complete genesis-validation invocation, ante/authorization/replay, and recovery review: **REVIEW**.
+- Production validator key management: **REVIEW** — keyring CLI is present, but backend policy, key permissions/backups/rotation, remote signer/HSM and recovery are not established by this source review.
+- Peer/network security: **REVIEW** — no explicit HJC peer admission, transport hardening or firewall policy was established in the reviewed daemon source.
+- Cosmos SDK supply-cap wiring and genesis guard installation: **SOURCE REVIEW PASS + integration test PASS**; transaction authorization/replay edge cases and recovery review: **REVIEW**.
 - Overall Stage 5: **NOT YET VERIFIED**.
 
 Keep PR #4 in draft and do not describe HJC as production-ready. Complete the remaining reviews before Stage 5 acceptance. CI run #565 has verified the tightened dependency check and wallet failure-injection tests, but CI success alone does not establish production security.
