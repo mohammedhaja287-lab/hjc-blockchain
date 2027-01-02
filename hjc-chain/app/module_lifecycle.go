@@ -82,24 +82,24 @@ func (app *HJCApp) InitializeHJCModuleManager(modules ...module.AppModule) error
 
 // PreBlocker executes the SDK module manager's pre-block lifecycle.
 func (app *HJCApp) PreBlocker(ctx sdk.Context, _ *abci.RequestFinalizeBlock) (*sdk.ResponsePreBlock, error) {
-	if app.ModuleManager == nil {
-		return nil, fmt.Errorf("HJC module manager is not initialized")
+	if err := validateHJCModuleManager(app.ModuleManager); err != nil {
+		return nil, fmt.Errorf("HJC PreBlock module validation failed: %w", err)
 	}
 	return app.ModuleManager.PreBlock(ctx)
 }
 
 // BeginBlocker executes the SDK module manager's begin-block lifecycle.
 func (app *HJCApp) BeginBlocker(ctx sdk.Context) (sdk.BeginBlock, error) {
-	if app.ModuleManager == nil {
-		return sdk.BeginBlock{}, fmt.Errorf("HJC module manager is not initialized")
+	if err := validateHJCModuleManager(app.ModuleManager); err != nil {
+		return sdk.BeginBlock{}, fmt.Errorf("HJC BeginBlock module validation failed: %w", err)
 	}
 	return app.ModuleManager.BeginBlock(ctx)
 }
 
 // EndBlocker executes the SDK module manager's end-block lifecycle.
 func (app *HJCApp) EndBlocker(ctx sdk.Context) (sdk.EndBlock, error) {
-	if app.ModuleManager == nil {
-		return sdk.EndBlock{}, fmt.Errorf("HJC module manager is not initialized")
+	if err := validateHJCModuleManager(app.ModuleManager); err != nil {
+		return sdk.EndBlock{}, fmt.Errorf("HJC EndBlock module validation failed: %w", err)
 	}
 	return app.ModuleManager.EndBlock(ctx)
 }
