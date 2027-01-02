@@ -15,9 +15,7 @@ import (
 	feegrantmodule "github.com/cosmos/cosmos-sdk/x/feegrant/module"
 	genutilmodule "github.com/cosmos/cosmos-sdk/x/genutil"
 	govmodule "github.com/cosmos/cosmos-sdk/x/gov"
-	mintmodule "github.com/cosmos/cosmos-sdk/x/mint"
 	slashingmodule "github.com/cosmos/cosmos-sdk/x/slashing"
-	stakingmodule "github.com/cosmos/cosmos-sdk/x/staking"
 	upgrademodule "github.com/cosmos/cosmos-sdk/x/upgrade"
 )
 
@@ -34,9 +32,9 @@ var reviewedHJCModuleTypes = map[string]reflect.Type{
 	"feegrant":     reflect.TypeOf(feegrantmodule.AppModule{}),
 	"genutil":      reflect.TypeOf(genutilmodule.AppModule{}),
 	"gov":          reflect.TypeOf(govmodule.AppModule{}),
-	"mint":         reflect.TypeOf(mintmodule.AppModule{}),
+	"mint":         reflect.TypeOf(HJCMintAppModule{}),
 	"slashing":     reflect.TypeOf(slashingmodule.AppModule{}),
-	"staking":      reflect.TypeOf(stakingmodule.AppModule{}),
+	"staking":      reflect.TypeOf(HJCStakingAppModule{}),
 	"upgrade":      reflect.TypeOf(upgrademodule.AppModule{}),
 	"vesting":      reflect.TypeOf(vestingmodule.AppModule{}),
 	"authz":        reflect.TypeOf(authzmodule.AppModule{}),
@@ -57,6 +55,14 @@ func validateHJCModuleImplementation(name string, appModule module.AppModule) er
 	// Cosmos SDK v0.55.2 intentionally wraps genutil's genesis-only
 	// implementation in this concrete adapter. Verify both the adapter and
 	// its inner implementation rather than accepting a name-only match.
+	if name == "staking" {
+		wrapper, ok := appModule.(HJCStakingAppModule)
+		if !ok || wrapper.keeper == nil {
+			return fmt.Errorf("HJC staking module must use the reviewed HJC staking wrapper and keeper")
+		}
+		return nil
+	}
+
 	if name == "genutil" {
 		wrapper, ok := appModule.(module.GenesisOnlyAppModule)
 		if !ok {
