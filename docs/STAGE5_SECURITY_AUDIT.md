@@ -34,7 +34,8 @@ The dependency manifest is present in the inspected branch: `hjc-chain/go.sum` e
 - Encrypted legacy wallet source and existing CI coverage: **PASS for the inspected PR head; independent security review still required**.
 - Legacy executable isolation: **PASS for source/CI checks**.
 - Committed dependency checksum baseline: **PRESENT; reproducibility enforcement added to CI, pending a new successful run**.
-- Password lifecycle and deterministic write-failure tests: **REVIEW**.
+- Password/recovery operational guidance: **DOCUMENTED; code-level password-memory limitation remains REVIEW**.
+- Deterministic write-failure tests: **REVIEW; not yet implemented**.
 - Production validator key management: **REVIEW**.
 - Peer/network security: **REVIEW**.
 - Cosmos SDK application-level security: **REVIEW**.
