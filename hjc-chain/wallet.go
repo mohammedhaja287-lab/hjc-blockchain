@@ -52,9 +52,44 @@ func GenerateWallet() (Wallet, error) {
 	}, nil
 }
 
+type walletTempFile interface {
+	Chmod(os.FileMode) error
+	Write([]byte) (int, error)
+	Sync() error
+	Close() error
+	Name() string
+}
+
+type walletDirectory interface {
+	Sync() error
+	Close() error
+}
+
+type walletFileOps struct {
+	createTemp func(string, string) (walletTempFile, error)
+	rename     func(string, string) error
+	openDir    func(string) (walletDirectory, error)
+}
+
+func systemWalletFileOps() walletFileOps {
+	return walletFileOps{
+		createTemp: func(dir, pattern string) (walletTempFile, error) {
+			return os.CreateTemp(dir, pattern)
+		},
+		rename: os.Rename,
+		openDir: func(path string) (walletDirectory, error) {
+			return os.Open(path)
+		},
+	}
+}
+
 // SaveWallet encrypts the wallet with a password before writing it to disk.
 // Passwords must contain at least 12 bytes. The file is written with mode 0600.
 func SaveWallet(path string, wallet Wallet, password []byte) error {
+	return saveWalletWithFileOps(path, wallet, password, systemWalletFileOps())
+}
+
+func saveWalletWithFileOps(path string, wallet Wallet, password []byte, ops walletFileOps) error {
 	if !VerifyWallet(wallet) {
 		return fmt.Errorf("invalid wallet")
 	}
@@ -102,7 +137,7 @@ func SaveWallet(path string, wallet Wallet, password []byte) error {
 		return fmt.Errorf("encode encrypted wallet: %w", err)
 	}
 
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".hjc-wallet-*.tmp")
+	tmp, err := ops.createTemp(filepath.Dir(path), ".hjc-wallet-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temporary wallet file: %w", err)
 	}
@@ -123,11 +158,11 @@ func SaveWallet(path string, wallet Wallet, password []byte) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("close encrypted wallet: %w", err)
 	}
-	if err := os.Rename(tmpName, path); err != nil {
+	if err := ops.rename(tmpName, path); err != nil {
 		return fmt.Errorf("replace wallet file: %w", err)
 	}
 	// Persist the directory entry update where the filesystem supports directory sync.
-	dir, err := os.Open(filepath.Dir(path))
+	dir, err := ops.openDir(filepath.Dir(path))
 	if err != nil {
 		return fmt.Errorf("open wallet directory for sync: %w", err)
 	}
