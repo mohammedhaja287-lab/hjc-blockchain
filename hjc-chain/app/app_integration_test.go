@@ -31,6 +31,9 @@ func TestNewHJCAppConstructsCompleteApplication(t *testing.T) {
 	if hjc.configurator == nil {
 		t.Fatal("module services were not configured")
 	}
+	if hjc.AnteHandler() == nil {
+		t.Fatal("SDK ante handler was not installed; transactions would bypass HJC authentication and fee checks")
+	}
 	if hjc.StakingKeeper == nil || hjc.upgradeKeeper == nil {
 		t.Fatal("required module keepers were not initialized")
 	}
