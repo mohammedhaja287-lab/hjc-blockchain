@@ -54,3 +54,19 @@ The following are source-level findings from the HJC SDK application and daemon 
 - Overall Stage 5: **NOT YET VERIFIED**.
 
 Keep PR #4 in draft and do not describe HJC as production-ready. Complete the remaining reviews before Stage 5 acceptance. CI runs #565 and #566 passed, but CI success alone does not establish production security. The latest audit-only commit still requires its own CI result.
+
+## CI #574 and validator deployment review (2027-01-02)
+
+GitHub Actions run [#574](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53327801703) completed successfully on the current Stage 5 head `a9ae7b60f509175cbc5f5a1e4e1c4c88c4b14f12`. Every job step passed: formatting; committed dependency and IAVL recovery checks; checksum verification; single-validator genesis, daemon startup, and restart recovery; four-validator integration and evidence uploads; all-package tests; race tests; vet; and build. This verifies the checks actually executed by this workflow, not production key custody or network hardening.
+
+The current four-validator harness creates four independent node homes and verifies that each has a distinct `priv_validator_key.json` and `node_key.json` by comparing file hashes. It configures explicit persistent peers, binds test RPC listeners to loopback, and binds test P2P listeners to `0.0.0.0`; it also enables `allow_duplicate_ip` for multiple local test nodes. All four nodes use the SDK test keyring backend for account keys. These are deliberate local integration-test settings, not production deployment settings. The harness does not verify production validator-key file permissions, encrypted/offline backup and restore, rotation/compromise response, remote signer/HSM operation, peer admission controls, TLS, or production firewall policy.
+
+The single-validator CI smoke test also creates account keys with `--keyring-backend test` and uses a local temporary node home. Its successful restart-recovery assertions do not establish that production consensus signing keys can be securely backed up or recovered. Account keyring material and CometBFT consensus private-validator keys are separate key domains and must be reviewed separately.
+
+### Updated disposition
+
+- CI run #574 on the current PR head: **PASS** for all workflow steps listed above.
+- Four-validator key uniqueness and test topology: **PASS** for the harness assertions only.
+- Production validator key custody, permissions, backup/recovery, rotation, and remote signing: **REVIEW / NOT VERIFIED**.
+- Production peer admission, API exposure, TLS/authentication, and firewall controls: **REVIEW / NOT VERIFIED**.
+- Overall Stage 5: **NOT YET VERIFIED**. PR #4 remains draft and unmerged; no production-readiness claim is made.
