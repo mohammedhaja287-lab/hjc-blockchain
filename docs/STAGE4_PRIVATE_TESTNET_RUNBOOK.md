@@ -27,12 +27,17 @@ The harness asserted four independent validator homes and unique keys; a common 
 
 Run #509 uploaded `hjc-four-validator-evidence` and `hjc-smoke-test-evidence` (14-day retention). The existing single-validator smoke test also checks HJC denomination metadata and six-decimal display precision, transfer accounting, supply invariance, staking/undelegation, and restart recovery. The four-validator genesis asserts the 21,000,000,000,000 uhjc maximum supply.
 
-## Remaining acceptance review
+## Acceptance review update from run #511
 
-1. Inspect retained node logs for explicit snapshot creation/offer/apply events, not only successful state-sync and matching state assertions.
-2. Verify all required network listeners, including ABCI, have distinct and intentional endpoints; the harness explicitly configures and checks distinct RPC and P2P ports.
-3. Add or confirm a direct denomination-metadata/precision assertion on the restored fifth node; the current precision assertion is in the single-validator smoke test.
-4. Confirm the retained artifacts contain enough machine-readable data and logs to reproduce every assertion.
+The run #511 four-validator artifact was downloaded and inspected (60 files). It contains all four source-node logs, the fifth-node state-sync log, machine-readable block/AppHash and state-query results, the genesis hash, state-sync configuration, and the result summary.
+
+The retained logs explicitly show source snapshot creation and completion (heights 5, 10, and 15), followed on the fifth node by peer snapshot discovery, offer to the ABCI app, chunk application, AppHash verification, and successful snapshot restoration at height 15. This closes the snapshot-lifecycle evidence review for run #511.
+
+The logs also show the ABCI application connected through CometBFT's in-process `localClient` on all five nodes. There is no separate TCP ABCI listener to allocate per node; distinct RPC and P2P listeners are the externally exposed test endpoints. The updated harness now asserts the localClient evidence, checks the expected RPC/P2P listeners, and rejects an unexpected standalone listener on port 26658.
+
+The updated harness also adds a direct denomination-metadata query against the restored fifth node and asserts `uhjc` base denomination, `HJC` display denomination, and exponent 6. It compares that metadata with the source node.
+
+**Pending:** the new automated listener and fifth-node denomination assertions require a fresh CI run after this update. The run #511 artifact is sufficient to reproduce its earlier assertions, but it predates those new checks; the next artifact must include the added metadata and listener evidence before the review is closed.
 
 ## Required verification
 
