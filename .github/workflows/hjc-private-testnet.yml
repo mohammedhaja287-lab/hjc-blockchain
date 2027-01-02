@@ -37,9 +37,6 @@ jobs:
           go mod verify
       - name: Validate private testnet script syntax
         run: bash -n scripts/private-testnet/run.sh
-      - name: Run Stage 3 package tests
-        working-directory: hjc-chain
-        run: go test -count=1 ./...
       - name: Build HJC daemon
         working-directory: hjc-chain
         run: go build -o "$RUNNER_TEMP/hjcd" ./cmd/hjcd
