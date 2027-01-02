@@ -22,7 +22,7 @@ import (
 // InitializeHJCModules constructs the SDK AppModules using the keepers owned by
 // this HJCApp and then installs their services and BaseApp lifecycle handlers.
 // InitializeHJCModuleKeepers must have completed successfully first.
-func (app *HJCApp) InitializeHJCModules() error {
+func (app *HJCApp) initializeHJCModules() error {
 	if app == nil || app.BaseApp == nil {
 		return fmt.Errorf("HJC BaseApp foundation is required")
 	}
@@ -57,7 +57,7 @@ func (app *HJCApp) InitializeHJCModules() error {
 		authzmodule.NewAppModule(app.Encoding.Codec, app.AuthzKeeper, app.AccountKeeper, app.BankKeeper, app.Encoding.InterfaceRegistry),
 		consensus.NewAppModule(app.Encoding.Codec, app.ConsensusParamsKeeper),
 	}
-	return app.InitializeHJCModuleManager(modules...)
+	return app.initializeHJCModuleManager(modules...)
 }
 
 // Name returns the BaseApp name and satisfies server application naming APIs.
