@@ -93,7 +93,7 @@ Runtime keeper-level tests use actual SDK keepers with the HJC restricted bank k
 
 ## 8. CI evidence
 
-Push workflow run #53224890746 completed successfully with all 9 steps passing:
+Push workflow run #53225320250 on code commit `29edfd44ca738de8adca4fa6262329b2d619e458` completed successfully with all 9 steps passing:
 - Formatting.
 - Dependency resolution and IAVL recovery.
 - Validator genesis, daemon startup, and restart recovery smoke test.
@@ -101,14 +101,10 @@ Push workflow run #53224890746 completed successfully with all 9 steps passing:
 - `go vet ./...`.
 - `go build ./...`.
 
-PR workflow run #53224895954 was still pending when this audit update was prepared. The audit-document update itself must also pass CI before it is considered verified.
+PR workflow run #53225322751 for the same code commit was still pending when this audit-document update was prepared. The audit-document update itself must also pass CI before it is considered verified.
 
 ## 9. Stage 3 acceptance
 
-Stage 3 code acceptance is complete on commit `29edfd44ca738de8adca4fa6262329b2d619e458`: the native `uhjc` denomination is wired into actual genesis/runtime state; the 21,000,000 HJC cap is enforced by the restricted bank keeper; staking, mint, distribution, and slashing paths are covered by actual keeper tests; module identity/order protections are active; migration postconditions read live keeper state; automatic issuance remains disabled until policy approval; and the complete integration suite passes.
+Stage 3 is complete as a code milestone on commit `29edfd44ca738de8adca4fa6262329b2d619e458`. The native `uhjc` denomination is wired into actual genesis/runtime state; the 21,000,000 HJC cap is enforced by the restricted bank keeper; staking, mint, distribution, and slashing paths are covered by actual keeper tests; module identity/order protections are active; migration postconditions read live keeper state; automatic issuance remains disabled until policy approval; and the complete integration suite passes.
 
-Production launch remains blocked on the explicit decisions in Section 7 and a separate independent security review.
-
-The acceptance criteria that were used are: the native `uhjc` denomination to be wired into actual genesis/runtime state; the 21,000,000 HJC cap to be enforced by the restricted bank keeper; staking, mint, and distribution paths to be covered by actual keeper tests; module identity/order protections to be active; migration postconditions to read live keeper state; automatic issuance to remain disabled until policy approval; and the complete integration suite to pass.
-
-Production launch remains blocked on the deferred decisions above and a separate security review. Do not merge PR #1 unless the user explicitly authorizes the merge.
+Production launch remains deferred on the explicit decisions in Section 7 and a separate independent security review. PR #1 remains open and must not be merged unless the user explicitly authorizes the merge.
