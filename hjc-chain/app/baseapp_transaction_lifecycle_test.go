@@ -11,6 +11,7 @@ import (
 	dbm "github.com/cosmos/cosmos-db"
 	"github.com/cosmos/cosmos-sdk/baseapp"
 	"github.com/cosmos/cosmos-sdk/client/tx"
+	"github.com/cosmos/cosmos-sdk/crypto/keys/ed25519"
 	"github.com/cosmos/cosmos-sdk/crypto/keys/secp256k1"
 	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -51,12 +52,53 @@ func newHJCLifecycleGenesis(t *testing.T, app *HJCApp, sender, recipient sdk.Acc
 	}
 	genesis[authtypes.ModuleName] = raw
 
+	// InitGenesis must establish a real bonded validator backed by a
+	// delegation at or above the SDK power-reduction threshold. An empty
+	// staking genesis is rejected by the staking module before BaseApp can
+	// begin processing blocks.
+	genesisCtx := app.GetContextForCheckTx(nil)
+	stake := app.StakingKeeper.TokensFromConsensusPower(genesisCtx, 1)
+	if !stake.IsPositive() {
+		t.Fatalf("one unit of HJC consensus power must require positive stake: %s", stake)
+	}
+	consensusKey := ed25519.GenPrivKey().PubKey()
+	validatorOperator := sdk.ValAddress(sender).String()
+	validator, err := stakingtypes.NewValidator(
+		validatorOperator,
+		consensusKey,
+		stakingtypes.Description{Moniker: "hjc-baseapp-lifecycle-test"},
+	)
+	if err != nil {
+		t.Fatalf("create lifecycle genesis validator: %v", err)
+	}
+	validator.Status = stakingtypes.Bonded
+	validator.Tokens = stake
+	validator.DelegatorShares = sdkmath.LegacyNewDecFromInt(stake)
+	stakingGenesis.Validators = []stakingtypes.Validator{validator}
+	stakingGenesis.Delegations = []stakingtypes.Delegation{
+		stakingtypes.NewDelegation(sender.String(), validatorOperator, validator.DelegatorShares),
+	}
+	stakingGenesis.LastTotalPower = sdkmath.NewInt(1)
+	raw, err = app.Encoding.Codec.MarshalJSON(stakingGenesis)
+	if err != nil {
+		t.Fatalf("marshal staking genesis: %v", err)
+	}
+	genesis[stakingtypes.ModuleName] = raw
+
 	bankGenesis := banktypes.DefaultGenesisState()
-	bankGenesis.Balances = []banktypes.Balance{{
-		Address: sender.String(),
-		Coins:   sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, lifecycleTestFunds)),
-	}}
-	bankGenesis.Supply = sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, lifecycleTestFunds))
+	bondedPoolAddress := authtypes.NewModuleAddress(stakingtypes.BondedPoolName).String()
+	senderGenesisBalance := sdkmath.NewInt(lifecycleTestFunds).Add(stake)
+	bankGenesis.Balances = []banktypes.Balance{
+		{
+			Address: sender.String(),
+			Coins:   sdk.NewCoins(sdk.NewCoin(BaseDenom, senderGenesisBalance)),
+		},
+		{
+			Address: bondedPoolAddress,
+			Coins:   sdk.NewCoins(sdk.NewCoin(BaseDenom, stake)),
+		},
+	}
+	bankGenesis.Supply = sdk.NewCoins(sdk.NewCoin(BaseDenom, senderGenesisBalance.Add(stake)))
 	raw, err = app.Encoding.Codec.MarshalJSON(bankGenesis)
 	if err != nil {
 		t.Fatalf("marshal bank genesis: %v", err)
@@ -65,11 +107,6 @@ func newHJCLifecycleGenesis(t *testing.T, app *HJCApp, sender, recipient sdk.Acc
 
 	stakingGenesis := stakingtypes.DefaultGenesisState()
 	stakingGenesis.Params.BondDenom = BaseDenom
-	raw, err = app.Encoding.Codec.MarshalJSON(stakingGenesis)
-	if err != nil {
-		t.Fatalf("marshal staking genesis: %v", err)
-	}
-	genesis[stakingtypes.ModuleName] = raw
 
 	mintGenesis := minttypes.DefaultGenesisState()
 	mintGenesis.Params.MintDenom = BaseDenom
