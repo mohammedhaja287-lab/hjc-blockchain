@@ -11,16 +11,17 @@ import (
 func TestHJCMintingRestriction(t *testing.T) {
 	ctx := context.Background()
 	tests := []struct {
-		name    string
-		current int64
-		mint    int64
-		denom   string
-		wantErr bool
+		name           string
+		current        int64
+		mint           int64
+		denom          string
+		wantErr        bool
+		wantErrContain string
 	}{
 		{name: "below cap", current: 100, mint: 50, denom: BaseDenom},
 		{name: "exactly cap", current: MaxSupplyBaseUnits - 1, mint: 1, denom: BaseDenom},
-		{name: "above cap", current: MaxSupplyBaseUnits, mint: 1, denom: BaseDenom, wantErr: true},
-		{name: "other denomination", current: MaxSupplyBaseUnits, mint: 100, denom: "uatom"},
+		{name: "above cap", current: MaxSupplyBaseUnits, mint: 1, denom: BaseDenom, wantErr: true, wantErrContain: "maximum supply"},
+		{name: "other denomination", current: MaxSupplyBaseUnits, mint: 100, denom: "uatom", wantErr: true, wantErrContain: "native denomination"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -31,8 +32,8 @@ func TestHJCMintingRestriction(t *testing.T) {
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("restriction error = %v, wantErr %v", err, tt.wantErr)
 			}
-			if tt.wantErr && !strings.Contains(err.Error(), "maximum supply") {
-				t.Fatalf("unexpected error: %v", err)
+			if tt.wantErr && !strings.Contains(err.Error(), tt.wantErrContain) {
+				t.Fatalf("error = %v, want substring %q", err, tt.wantErrContain)
 			}
 		})
 	}

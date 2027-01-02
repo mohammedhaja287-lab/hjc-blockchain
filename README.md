@@ -12,7 +12,8 @@ Independent cryptocurrency blockchain project.
 - Framework: Cosmos SDK
 - Consensus: CometBFT
 - Network: HJC Network
-- Stage: Private testnet
+- Current stage: Stage 3 — HJC native coin (code milestone complete)
+- Next stage: Stage 4 — Private testnet
 
 ## Vision
 

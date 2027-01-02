@@ -59,9 +59,8 @@ func NewRootCmd() *cobra.Command {
 		WithViper("hjcd")
 
 	rootCmd := &cobra.Command{
-		Use:           "hjcd",
-		Short:         "HJC blockchain daemon",
-		SilenceErrors: true,
+		Use:   "hjcd",
+		Short: "HJC blockchain daemon",
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			cmd.SetOut(cmd.OutOrStdout())
 			cmd.SetErr(cmd.ErrOrStderr())
@@ -82,8 +81,18 @@ func NewRootCmd() *cobra.Command {
 		},
 	}
 
+	initCmd := genutilcli.InitCmd(tempApp.BasicModuleManager, DefaultNodeHome)
+	defaultDenomFlag := initCmd.Flags().Lookup(genutilcli.FlagDefaultBondDenom)
+	if defaultDenomFlag == nil {
+		panic("HJC init command is missing the default denomination flag")
+	}
+	defaultDenomFlag.DefValue = hjcapp.BaseDenom
+	if err := defaultDenomFlag.Value.Set(hjcapp.BaseDenom); err != nil {
+		panic(fmt.Errorf("set HJC default genesis denomination: %w", err))
+	}
+
 	rootCmd.AddCommand(
-		genutilcli.InitCmd(tempApp.BasicModuleManager, DefaultNodeHome),
+		initCmd,
 		genutilcli.Commands(encoding.TxConfig, tempApp.BasicModuleManager, DefaultNodeHome),
 		keys.Commands(),
 		server.StatusCommand(),

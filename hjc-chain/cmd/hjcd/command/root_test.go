@@ -25,3 +25,18 @@ func TestRootCommandRegistersInitAndStart(t *testing.T) {
 		}
 	}
 }
+
+func TestInitCommandDefaultsToHJCDenom(t *testing.T) {
+	root := NewRootCmd()
+	initCmd, _, err := root.Find([]string{"init"})
+	if err != nil {
+		t.Fatalf("find init command: %v", err)
+	}
+	flag := initCmd.Flags().Lookup("default-denom")
+	if flag == nil {
+		t.Fatal("init command is missing --default-denom")
+	}
+	if flag.DefValue != "uhjc" || flag.Value.String() != "uhjc" {
+		t.Fatalf("init default denomination = %q (value %q), want uhjc", flag.DefValue, flag.Value.String())
+	}
+}

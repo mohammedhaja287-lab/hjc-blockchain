@@ -1,6 +1,12 @@
 package app
 
-import sdk "github.com/cosmos/cosmos-sdk/types"
+import (
+	"sync"
+
+	sdk "github.com/cosmos/cosmos-sdk/types"
+)
+
+var configureSDKAddressPrefixesOnce sync.Once
 
 // setSDKAddressPrefixes applies HJC's approved Cosmos Bech32 prefixes to an
 // unsealed SDK config. Keeping this separate makes the configuration testable
@@ -21,7 +27,9 @@ func setSDKAddressPrefixes(config *sdk.Config) {
 // and seals the SDK config. Call this exactly once, before constructing
 // codecs, keepers, or the BaseApp.
 func ConfigureSDKAddressPrefixes() {
-	config := sdk.GetConfig()
-	setSDKAddressPrefixes(config)
-	config.Seal()
+	configureSDKAddressPrefixesOnce.Do(func() {
+		config := sdk.GetConfig()
+		setSDKAddressPrefixes(config)
+		config.Seal()
+	})
 }

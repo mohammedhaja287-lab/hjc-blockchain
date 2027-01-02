@@ -15,27 +15,25 @@ import (
 	feegrantmodule "github.com/cosmos/cosmos-sdk/x/feegrant/module"
 	"github.com/cosmos/cosmos-sdk/x/genutil"
 	"github.com/cosmos/cosmos-sdk/x/gov"
-	"github.com/cosmos/cosmos-sdk/x/mint"
 	"github.com/cosmos/cosmos-sdk/x/slashing"
-	"github.com/cosmos/cosmos-sdk/x/staking"
 	"github.com/cosmos/cosmos-sdk/x/upgrade"
 )
 
 // InitializeHJCModules constructs the SDK AppModules using the keepers owned by
 // this HJCApp and then installs their services and BaseApp lifecycle handlers.
 // InitializeHJCModuleKeepers must have completed successfully first.
-func (app *HJCApp) InitializeHJCModules() error {
+func (app *HJCApp) initializeHJCModules() error {
 	if app == nil || app.BaseApp == nil {
 		return fmt.Errorf("HJC BaseApp foundation is required")
 	}
-	if app.ModuleManager != nil {
+	if app.moduleManager != nil {
 		return fmt.Errorf("HJC modules are already initialized")
 	}
 	// StakingKeeper and UpgradeKeeper are pointers and provide reliable
 	// initialization sentinels. The other SDK keeper types are value structs,
 	// so comparing them with nil is invalid; their constructors run together
 	// in InitializeHJCModuleKeepers.
-	if app.StakingKeeper == nil || app.UpgradeKeeper == nil {
+	if app.StakingKeeper == nil || app.upgradeKeeper == nil {
 		return fmt.Errorf("initialize all HJC module keepers before constructing modules")
 	}
 	if app.Encoding.Codec == nil || app.Encoding.TxConfig == nil ||
@@ -50,16 +48,16 @@ func (app *HJCApp) InitializeHJCModules() error {
 		bank.NewAppModule(app.Encoding.Codec, app.BankKeeper, app.AccountKeeper),
 		feegrantmodule.NewAppModule(app.Encoding.Codec, app.AccountKeeper, app.BankKeeper, app.FeeGrantKeeper, app.Encoding.InterfaceRegistry),
 		gov.NewAppModule(app.Encoding.Codec, &app.GovKeeper, app.AccountKeeper, app.BankKeeper),
-		mint.NewAppModule(app.Encoding.Codec, app.MintKeeper, app.AccountKeeper, nil),
+		newHJCMintAppModule(app.Encoding.Codec, app.MintKeeper, app.AccountKeeper),
 		slashing.NewAppModule(app.Encoding.Codec, app.SlashingKeeper, app.AccountKeeper, app.BankKeeper, app.StakingKeeper, app.Encoding.InterfaceRegistry),
 		distribution.NewAppModule(app.Encoding.Codec, app.DistributionKeeper, app.AccountKeeper, app.BankKeeper, app.StakingKeeper),
-		staking.NewAppModule(app.Encoding.Codec, app.StakingKeeper, app.AccountKeeper, app.BankKeeper),
-		upgrade.NewAppModule(app.UpgradeKeeper, app.AccountKeeper.AddressCodec()),
+		newHJCStakingAppModule(app.Encoding.Codec, app.StakingKeeper, app.AccountKeeper, app.BankKeeper),
+		upgrade.NewAppModule(app.upgradeKeeper, app.AccountKeeper.AddressCodec()),
 		evidence.NewAppModule(app.EvidenceKeeper),
 		authzmodule.NewAppModule(app.Encoding.Codec, app.AuthzKeeper, app.AccountKeeper, app.BankKeeper, app.Encoding.InterfaceRegistry),
 		consensus.NewAppModule(app.Encoding.Codec, app.ConsensusParamsKeeper),
 	}
-	return app.InitializeHJCModuleManager(modules...)
+	return app.initializeHJCModuleManager(modules...)
 }
 
 // Name returns the BaseApp name and satisfies server application naming APIs.

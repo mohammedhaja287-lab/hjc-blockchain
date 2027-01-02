@@ -42,19 +42,22 @@ type HJCApp struct {
 	MintKeeper            mintkeeper.Keeper
 	DistributionKeeper    distrkeeper.Keeper
 	GovKeeper             govkeeper.Keeper
-	UpgradeKeeper         *upgradekeeper.Keeper
+	upgradeKeeper         *upgradekeeper.Keeper
 	EvidenceKeeper        evidencekeeper.Keeper
 	FeeGrantKeeper        feegrantkeeper.Keeper
 	AuthzKeeper           authzkeeper.Keeper
-	ModuleManager         *module.Manager
+	bankSupplyReader      HJCBankSupplyReader
+	nativeStakingKeeper   *stakingkeeper.Keeper
+	nativeMintKeeper      mintkeeper.Keeper
+	moduleManager         *module.Manager
 	BasicModuleManager    module.BasicManager
-	Configurator          module.Configurator
+	configurator          module.Configurator
 }
 
 // NewHJCAppFoundation creates a consistent BaseApp + core-keeper foundation.
 // ConfigureSDKAddressPrefixes must be called before this function. All modules
 // must use the BankKeeper returned here, especially any module that can mint.
-func NewHJCAppFoundation(
+func newHJCAppFoundation(
 	logger log.Logger,
 	db dbm.DB,
 	appOpts types.AppOptions,
@@ -87,5 +90,6 @@ func NewHJCAppFoundation(
 		AccountKeeper:         core.AccountKeeper,
 		BankKeeper:            core.BankKeeper,
 		ConsensusParamsKeeper: consensusKeeper,
+		bankSupplyReader:      core.BankKeeper,
 	}, nil
 }

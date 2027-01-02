@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - migration/cosmos-sdk-cometbft
+      - stage-3-hjc-native-coin
     paths:
       - "hjc-chain/**"
       - ".github/workflows/hjc-app-tests.yml"
@@ -31,6 +32,7 @@ jobs:
         run: |
           files="$(gofmt -l .)"
           printf "Files requiring gofmt:\n%s\n" "$files"
+          if [[ -n "$files" ]]; then gofmt -d $files; fi
           test -z "$files"
       - name: Resolve Go dependencies and test IAVL recovery
         run: |
@@ -57,7 +59,9 @@ jobs:
           hjcd="$RUNNER_TEMP/hjcd"
           "$hjcd" query bank --help >/dev/null
           "$hjcd" query staking --help >/dev/null
-          "$hjcd" init hjc-ci-smoke --chain-id hjc-local-1 --default-denom uhjc --home "$node_home"
+          "$hjcd" init hjc-ci-smoke --chain-id hjc-local-1 --home "$node_home"
+          jq -e '.app_state.staking.params.bond_denom == "uhjc" and .app_state.mint.params.mint_denom == "uhjc" and .app_state.mint.params.max_supply == "21000000000000"' "$node_home/config/genesis.json" >/dev/null
+          echo "PASS: hjcd init defaults staking and mint denominations to uhjc without an explicit flag"
           "$hjcd" keys add validator --keyring-backend test --home "$node_home"
           "$hjcd" keys add recipient --keyring-backend test --home "$node_home"
           "$hjcd" genesis add-genesis-account validator 1000000000uhjc --keyring-backend test --home "$node_home"
@@ -126,6 +130,30 @@ jobs:
             echo "----- end daemon log -----"
             return 1
           }
+          wait_for_tx_commit() {
+            local tx_hash="$1"
+            local output="$node_home/tx-$tx_hash.json"
+            local rpc_hash="0x$tx_hash"
+            for attempt in $(seq 1 60); do
+              if curl --fail --silent --show-error "http://127.0.0.1:26657/tx?hash=$rpc_hash&prove=true" >"$output" 2>/dev/null; then
+                local code
+                code="$(jq -r '.result.tx_result.code // empty' "$output")"
+                if [[ "$code" =~ ^[0-9]+$ ]]; then
+                  if [[ "$code" != "0" ]]; then
+                    echo "Transaction committed with non-zero execution code: $tx_hash" >&2
+                    cat "$output" >&2
+                    return 1
+                  fi
+                  jq -er '.result.height' "$output"
+                  return 0
+                fi
+              fi
+              sleep 1
+            done
+            echo "Transaction was not indexed as committed within 60 seconds: $tx_hash" >&2
+            cat "$output" >&2 || true
+            return 1
+          }
           app_hash_at_height() {
             local height="$1"
             curl --fail --silent "http://127.0.0.1:26657/commit?height=$height" |
@@ -179,6 +207,10 @@ jobs:
           first_height="$(wait_for_height 2)"
           echo "CHECK: first_height=$first_height"
           jq -e '.result.node_info.network == "hjc-local-1"' "$node_home/status.json" >/dev/null
+          echo "CHECK: validating committed HJC denomination metadata"
+          query_json hjc-denom-metadata bank denom-metadata uhjc >"$node_home/hjc-denom-metadata.json"
+          jq -e '.metadata.base == "uhjc" and .metadata.display == "HJC" and any(.metadata.denom_units[]; .denom == "HJC" and .exponent == 6)' "$node_home/hjc-denom-metadata.json" >/dev/null
+          echo "PASS: bank query returns HJC native denomination metadata (uhjc -> HJC, 6 decimals)"
           echo "CHECK: validating chain ID"
           validator_address="$("$hjcd" keys show validator -a --keyring-backend test --home "$node_home")"
           recipient_address="$("$hjcd" keys show recipient -a --keyring-backend test --home "$node_home")"
@@ -197,17 +229,37 @@ jobs:
           test "$tx_code" = "0"
           tx_hash="$(jq -er '.txhash' "$node_home/transfer-tx.json")"
           echo "CHECK: transfer accepted by node: $tx_hash"
-          committed_height="$(wait_for_height "$((first_height + 1))")"
+          committed_height="$(wait_for_tx_commit "$tx_hash")"
           after_sender="$(balance_of "$committed_height" "$validator_address")"
           after_recipient="$(balance_of "$committed_height" "$recipient_address")"
           after_supply="$(supply_of "$committed_height")"
           test "$after_recipient" -eq "$((before_recipient + 1234))"
           test "$after_sender" -eq "$((before_sender - 1235))"
           supply_delta="$((after_supply - before_supply))"
-          test "$supply_delta" -eq 20
+          test "$supply_delta" -eq 0
           test "$after_supply" -le 21000000000000
           echo "PASS: transfer committed; recipient gained 1234 uhjc and sender paid exactly 1234 uhjc plus 1 uhjc fee"
-          echo "PASS: total uhjc supply increased by the expected 20 uhjc block issuance: $before_supply -> $after_supply uhjc"
+          echo "PASS: total uhjc supply remained unchanged; automatic issuance is disabled pending approved HJC tokenomics: $before_supply -> $after_supply uhjc"
+
+          echo "CHECK: submitting a real HJC staking delegation"
+          validator_operator_address="$("$hjcd" keys show validator --bech val -a --keyring-backend test --home "$node_home")"
+          delegate_output="$("$hjcd" tx staking delegate "$validator_operator_address" 1000uhjc --from recipient --keyring-backend test --chain-id hjc-local-1 --node tcp://127.0.0.1:26657 --home "$node_home" --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
+          test "$(jq -er '.code // 0' <<<"$delegate_output")" = "0"
+          delegate_hash="$(jq -er '.txhash' <<<"$delegate_output")"
+          staking_height="$(wait_for_tx_commit "$delegate_hash")"
+          query_json delegation staking delegation "$recipient_address" "$validator_operator_address" >"$node_home/delegation.json"
+          jq -e '.delegation_response.balance.denom == "uhjc" and .delegation_response.balance.amount == "1000"' "$node_home/delegation.json" >/dev/null
+          echo "PASS: live staking delegation is recorded in uhjc"
+
+          echo "CHECK: submitting a real HJC undelegation"
+          unbond_output="$("$hjcd" tx staking unbond "$validator_operator_address" 400uhjc --from recipient --keyring-backend test --chain-id hjc-local-1 --node tcp://127.0.0.1:26657 --home "$node_home" --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
+          test "$(jq -er '.code // 0' <<<"$unbond_output")" = "0"
+          unbond_hash="$(jq -er '.txhash' <<<"$unbond_output")"
+          unbond_height="$(wait_for_tx_commit "$unbond_hash")"
+          query_json unbonding-delegations staking unbonding-delegations "$recipient_address" >"$node_home/unbonding.json"
+          jq -e 'any(.unbonding_responses[]?.entries[]?; .balance == "400")' "$node_home/unbonding.json" >/dev/null
+          echo "PASS: live unbonding entry is recorded for 400 uhjc"
+
           echo "CHECK: snapshotting post-transaction committed state before restart"
           before_app_hash="$(app_hash_at_height "$committed_height")"
           state_snapshot "$committed_height" "$validator_address" "$recipient_address" >"$node_home/state-before.json"

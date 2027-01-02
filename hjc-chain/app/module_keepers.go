@@ -31,14 +31,14 @@ import (
 // distribution, slashing, governance, upgrade, evidence, feegrant, and authz
 // keepers. All modules share the HJC bank keeper with its consensus supply cap.
 // Call this once after NewHJCAppFoundation and before constructing AppModules.
-func (app *HJCApp) InitializeHJCModuleKeepers(homePath string, skipUpgradeHeights map[int64]bool) error {
+func (app *HJCApp) initializeHJCModuleKeepers(homePath string, skipUpgradeHeights map[int64]bool) error {
 	if app == nil || app.BaseApp == nil {
 		return fmt.Errorf("HJC BaseApp foundation is required")
 	}
 	if app.Encoding.Codec == nil || app.Encoding.LegacyAmino == nil {
 		return fmt.Errorf("HJC encoding configuration is incomplete")
 	}
-	if app.StakingKeeper != nil || app.UpgradeKeeper != nil {
+	if app.StakingKeeper != nil || app.upgradeKeeper != nil {
 		return fmt.Errorf("HJC module keepers are already initialized")
 	}
 
@@ -73,7 +73,10 @@ func (app *HJCApp) InitializeHJCModuleKeepers(homePath string, skipUpgradeHeight
 		app.BankKeeper,
 		authtypes.FeeCollectorName,
 		govAuthority,
+		mintkeeper.WithMintFn(HJCNoAutomaticMintFn),
 	)
+	app.nativeStakingKeeper = app.StakingKeeper
+	app.nativeMintKeeper = app.MintKeeper
 
 	app.DistributionKeeper = distrkeeper.NewKeeper(
 		app.Encoding.Codec,
@@ -116,7 +119,7 @@ func (app *HJCApp) InitializeHJCModuleKeepers(homePath string, skipUpgradeHeight
 	if skipUpgradeHeights == nil {
 		skipUpgradeHeights = map[int64]bool{}
 	}
-	app.UpgradeKeeper = upgradekeeper.NewKeeper(
+	app.upgradeKeeper = upgradekeeper.NewKeeper(
 		skipUpgradeHeights,
 		runtime.NewKVStoreService(app.StoreKeys[upgradetypes.StoreKey]),
 		app.Encoding.Codec,
