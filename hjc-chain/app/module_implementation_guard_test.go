@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"cosmossdk.io/log/v2"
+	abci "github.com/cometbft/cometbft/abci/types"
 	dbm "github.com/cosmos/cosmos-db"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
@@ -79,7 +80,7 @@ func TestHJCRejectsModuleManagerMutationBeforeConsensusExecution(t *testing.T) {
 	}
 
 	initChainer := NewHJCInitChainer(hjc.Encoding.Codec, hjc.ModuleManager, hjc.UpgradeKeeper)
-	if _, err := initChainer(sdk.Context{}, nil); err == nil ||
+	if _, err := initChainer(sdk.Context{}, &abci.RequestInitChain{}); err == nil ||
 		!strings.Contains(err.Error(), "InitGenesis module validation failed") {
 		t.Fatalf("expected InitGenesis to reject mutated module manager, got %v", err)
 	}
