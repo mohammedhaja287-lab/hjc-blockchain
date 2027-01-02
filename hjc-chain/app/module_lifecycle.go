@@ -16,7 +16,7 @@ import (
 // InitializeHJCModuleManager installs module services and all BaseApp lifecycle
 // handlers. The supplied modules must be the complete set constructed with the
 // HJC keepers, including modules that can mint or otherwise change supply.
-func (app *HJCApp) InitializeHJCModuleManager(modules ...module.AppModule) error {
+func (app *HJCApp) initializeHJCModuleManager(modules ...module.AppModule) error {
 	if app == nil || app.BaseApp == nil {
 		return fmt.Errorf("HJC BaseApp foundation is required")
 	}
