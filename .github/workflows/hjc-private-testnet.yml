@@ -44,6 +44,12 @@ jobs:
       - name: Build HJC daemon
         working-directory: hjc-chain
         run: go build -o "$RUNNER_TEMP/hjcd" ./cmd/hjcd
+      - name: Run Go tests
+        working-directory: hjc-chain
+        run: go test -count=1 ./...
+      - name: Run Go vet
+        working-directory: hjc-chain
+        run: go vet ./...
       - name: Run four-validator private testnet
         env:
           HJCD: ${{ runner.temp }}/hjcd
