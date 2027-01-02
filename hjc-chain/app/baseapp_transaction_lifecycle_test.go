@@ -9,6 +9,7 @@ import (
 	sdkmath "cosmossdk.io/math"
 	abci "github.com/cometbft/cometbft/abci/types"
 	dbm "github.com/cosmos/cosmos-db"
+	"github.com/cosmos/cosmos-sdk/baseapp"
 	"github.com/cosmos/cosmos-sdk/client/tx"
 	"github.com/cosmos/cosmos-sdk/crypto/keys/secp256k1"
 	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
@@ -153,7 +154,7 @@ func newHJCLifecycleApp(t *testing.T, db dbm.DB, home string) *HJCApp {
 	t.Helper()
 	opts := viper.New()
 	opts.Set("home", home)
-	app, err := NewHJCApp(log.NewNopLogger(), db, opts, home, nil)
+	app, err := NewHJCApp(log.NewNopLogger(), db, opts, home, nil, baseapp.SetChainID(lifecycleTestChainID))
 	if err != nil {
 		t.Fatalf("construct HJC lifecycle application: %v", err)
 	}
