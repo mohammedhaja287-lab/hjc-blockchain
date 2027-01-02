@@ -14,6 +14,8 @@ This is single-node restart recovery. It is **not** evidence of four-validator c
 
 - The current workflow's smoke test creates one temporary node home and starts one `hjcd` process.
 - The daemon's `exportApp` callback supports application-state export at a selected height, but explicitly rejects zero-height export.
+- The daemon's `newApp` passes `server.DefaultBaseappOptions(appOpts)` into `NewHJCApp`. In Cosmos SDK v0.55.2 this helper creates the per-home snapshot store and applies `baseapp.SetSnapshot`; the BaseApp then implements the ABCI list/offer/load/apply snapshot methods through its snapshot manager.
+- The daemon exposes `--state-sync.snapshot-interval` (default `0`, which disables periodic snapshots) and `--state-sync.snapshot-keep-recent`. The existing workflow does not set a nonzero snapshot interval or verify snapshot creation, peer state sync, and restoration into a clean fifth home.
 - Application export is not, by itself, proof that a CometBFT snapshot was created and restored into a separate node.
 - The existing workflow does not configure four validator homes, peer identities, persistent ports, or compare block IDs/AppHashes across validators.
 
