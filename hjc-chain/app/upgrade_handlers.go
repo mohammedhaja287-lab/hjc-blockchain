@@ -94,8 +94,9 @@ func (app *HJCApp) RegisterGuardedHJCUpgradeHandler(
 	if app.ModuleManager == nil || app.Configurator == nil {
 		return fmt.Errorf("HJC module manager and configurator must be initialized before registering guarded migrations")
 	}
-	invariants := make([]HJCPostMigrationInvariant, 0, len(additionalInvariants)+1)
+	invariants := make([]HJCPostMigrationInvariant, 0, len(additionalInvariants)+2)
 	invariants = append(invariants, NewHJCBankSupplyInvariant(app.BankKeeper))
+	invariants = append(invariants, NewHJCNativeDenomInvariant(app.StakingKeeper, app.MintKeeper))
 	invariants = append(invariants, additionalInvariants...)
 	handler := NewHJCGuardedModuleMigrationHandler(app.ModuleManager, app.Configurator, invariants...)
 	return RegisterHJCUpgradeHandler(app.UpgradeKeeper, name, handler)
