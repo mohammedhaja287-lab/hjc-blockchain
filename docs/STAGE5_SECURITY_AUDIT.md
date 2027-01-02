@@ -137,3 +137,17 @@ This is a wiring regression test only. It does **not** yet exercise valid or
 invalid signed transactions, wrong signers, malformed signatures, sequence
 replay, fee insufficiency, feegrant edge cases, signature gas exhaustion, or
 CheckTx/FinalizeBlock replay behavior. Those remain **REVIEW / NOT VERIFIED**.
+
+
+### Additional ante-pipeline negative test (2027-01-02)
+
+Commit `8527a77` adds
+`TestHJCAnteHandlerRejectsNonSignableTransactionType`. It constructs the real
+HJC application, invokes its installed SDK ante handler, and checks that a
+transaction which does not implement the SDK signature-verifiable transaction
+interface is rejected by the ante pipeline. CI is pending for this commit.
+
+This test does **not** prove rejection of a forged signature on an otherwise
+well-formed SDK transaction, nor signer mismatch, sequence replay, insufficient
+fees, feegrant policy, signature gas exhaustion, or CheckTx/FinalizeBlock
+replay behavior. Those remain **REVIEW / NOT VERIFIED**.
