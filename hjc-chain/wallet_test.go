@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -73,4 +74,16 @@ func TestEncryptedWalletRejectsShortPassword(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wallet.json")
 	if err := SaveWallet(path, wallet, []byte("short")); err == nil { t.Fatal("short password accepted") }
 	if _, err := LoadWallet(path, []byte("short")); err == nil { t.Fatal("short password accepted for load") }
+}
+
+func TestEncryptedWalletRejectsLegacyPlaintext(t *testing.T) {
+	wallet, err := GenerateWallet()
+	if err != nil { t.Fatal(err) }
+	path := filepath.Join(t.TempDir(), "legacy-wallet.json")
+	plain, err := json.Marshal(wallet)
+	if err != nil { t.Fatal(err) }
+	if err := os.WriteFile(path, plain, 0600); err != nil { t.Fatal(err) }
+	if _, err := LoadWallet(path, []byte("legacy-test-password")); err == nil {
+		t.Fatal("legacy plaintext wallet was accepted")
+	}
 }
