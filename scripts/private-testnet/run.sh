@@ -78,12 +78,14 @@ fail() {
     fi
   done
   if [[ -f "$ROOT/state-sync.log" ]]; then
-    echo "----- state-sync observer startup (first 180 lines) -----" >&2
-    head -n 180 "$ROOT/state-sync.log" >&2 || true
-    echo "----- state-sync observer diagnostic events -----" >&2
-    grep -Ei "state.?sync|snapshot|light client|trusted|discover|chunk|catching|block sync|peer|error|failed" "$ROOT/state-sync.log" | tail -n 180 >&2 || true
+    echo "----- complete state-sync observer log (preserve all rejection/chunk events) -----" >&2
+    cat "$ROOT/state-sync.log" >&2 || true
     echo "----- state-sync observer final status -----" >&2
     curl --fail --silent "http://127.0.0.1:26697/status" | jq '.result.sync_info' >&2 || true
+    echo "----- provider snapshot advertisements -----" >&2
+    for provider in 0 1 2; do
+      curl --fail --silent "$(rpc_url "$provider")/snapshots" | jq -c '.' >&2 || true
+    done
   fi
   exit 1
 }
