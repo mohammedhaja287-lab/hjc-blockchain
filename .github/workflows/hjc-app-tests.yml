@@ -11,6 +11,7 @@ on:
     paths:
       - "hjc-chain/**"
       - "docs/STAGE4_PRIVATE_TESTNET_RUNBOOK.md"
+      - "docs/STAGE5_SECURITY_AUDIT.md"
       - ".github/workflows/hjc-app-tests.yml"
   pull_request:
     branches:
@@ -18,6 +19,7 @@ on:
     paths:
       - "hjc-chain/**"
       - "docs/STAGE4_PRIVATE_TESTNET_RUNBOOK.md"
+      - "docs/STAGE5_SECURITY_AUDIT.md"
       - ".github/workflows/hjc-app-tests.yml"
 
 jobs:
