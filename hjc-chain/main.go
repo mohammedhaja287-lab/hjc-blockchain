@@ -323,7 +323,6 @@ func runLegacyDemo() {
 	fmt.Println("\nHJC state saved in transactions.json")
 }
 
-
 // main deliberately disables the historical in-memory prototype. Production
 // nodes must be started with the Cosmos SDK daemon in ./cmd/hjcd.
 func main() {
