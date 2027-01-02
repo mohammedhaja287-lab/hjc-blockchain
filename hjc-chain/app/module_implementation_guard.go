@@ -62,6 +62,13 @@ func validateHJCModuleImplementation(name string, appModule module.AppModule) er
 		}
 		return nil
 	}
+	if name == "mint" {
+		wrapper, ok := appModule.(HJCMintAppModule)
+		if !ok || !wrapper.initialized {
+			return fmt.Errorf("HJC mint module must use the reviewed HJC mint wrapper and keeper")
+		}
+		return nil
+	}
 
 	if name == "genutil" {
 		wrapper, ok := appModule.(module.GenesisOnlyAppModule)
