@@ -82,3 +82,39 @@ These are testnet validation targets, not production endpoint, fee, validator, o
 ## 6. First Stage 4 task
 
 Implement and test the reproducible four-validator local testnet genesis/configuration harness, then add a dedicated CI job that starts the network and verifies consensus, peer connectivity, transactions, staking, supply invariants, and restart recovery.
+
+
+## 7. First Deliverable — Verified
+
+Status: **PASS — four-validator local private testnet CI**
+
+- Verification date: 2027-01-02.
+- Commit: `b680e34872b3a0fbf530537424e5f4f82108bf08`.
+- GitHub Actions run: [53229895051](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53229895051).
+- All workflow steps passed: dependency resolution, shell syntax, daemon build, and four-validator testnet execution.
+
+Observed results:
+
+- Four validators reached height 6 on `hjc-testnet-1`.
+- Every validator had three persistent peers and the same AppHash at height 6.
+- Measured block interval between heights 5 and 6: **5,143 ms**, compared with the approximately 5,000 ms target.
+- A bank transfer committed and recipient balances converged across all validators.
+- Staking delegation and unbonding committed and were visible across the network.
+- Total supply remained unchanged during the transfer, delegation, and unbonding tests.
+- The remaining three validators continued committing blocks while validator 3 was offline.
+- Validator 3 restarted, caught up, and all four validators converged at height 10.
+- RPC/P2P listeners remained loopback-only; gRPC-Web was disabled; each node used separate RPC, P2P, gRPC, and pprof ports.
+
+This verifies the first local multi-validator testnet milestone. It does **not** certify a public or production testnet.
+
+## 8. Remaining Stage 4 Work
+
+1. Add seed-node discovery and peer disconnect/reconnect tests beyond the current persistent-peer full mesh.
+2. Test full node restart and backup/restore from a saved data directory, including AppHash comparison.
+3. Add multi-node state-sync or snapshot recovery validation.
+4. Add load/propagation measurements across multiple transaction batches and record observed block intervals over a longer window.
+5. Document private RPC access, monitoring, validator-key custody, backups, and incident response.
+6. Rehearse an approved test-only software upgrade without inventing a production plan name.
+7. Run a final Stage 4 review and CI pass before declaring Stage 4 complete.
+
+Production endpoints, production keys, token allocations, rewards, fees, and mainnet parameters remain out of scope.
