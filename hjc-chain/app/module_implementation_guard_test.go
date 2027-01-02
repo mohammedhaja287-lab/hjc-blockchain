@@ -88,3 +88,23 @@ func TestHJCRejectsModuleManagerMutationBeforeConsensusExecution(t *testing.T) {
 		t.Fatalf("expected InitGenesis to reject mutated module manager, got %v", err)
 	}
 }
+
+
+func TestHJCRejectsModuleLifecycleOrderMutation(t *testing.T) {
+	opts := viper.New()
+	opts.Set("home", t.TempDir())
+	hjc, err := NewHJCApp(log.NewNopLogger(), dbm.NewMemDB(), opts, t.TempDir(), nil)
+	if err != nil {
+		t.Fatalf("construct HJC application: %v", err)
+	}
+
+	hjc.ModuleManager.OrderBeginBlockers[0] = "auth"
+	if err := validateHJCModuleManager(hjc.ModuleManager); err == nil ||
+		!strings.Contains(err.Error(), "begin-block module order was modified") {
+		t.Fatalf("expected modified begin-block order to be rejected, got %v", err)
+	}
+	if _, err := hjc.BeginBlocker(sdk.Context{}); err == nil ||
+		!strings.Contains(err.Error(), "BeginBlock module validation failed") {
+		t.Fatalf("expected BeginBlock to reject modified module order, got %v", err)
+	}
+}
