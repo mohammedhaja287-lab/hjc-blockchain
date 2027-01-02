@@ -82,7 +82,7 @@ func (app *HJCApp) RegisterGuardedHJCUpgradeHandler(
 	if app == nil || app.upgradeKeeper == nil {
 		return fmt.Errorf("HJC UpgradeKeeper must be initialized before registering upgrade handlers")
 	}
-	if app.ModuleManager == nil || app.Configurator == nil || app.bankSupplyReader == nil ||
+	if app.moduleManager == nil || app.configurator == nil || app.bankSupplyReader == nil ||
 		app.nativeStakingKeeper == nil {
 		return fmt.Errorf("HJC module manager and configurator must be initialized before registering guarded migrations")
 	}
@@ -90,6 +90,6 @@ func (app *HJCApp) RegisterGuardedHJCUpgradeHandler(
 	invariants = append(invariants, NewHJCBankSupplyInvariant(app.bankSupplyReader))
 	invariants = append(invariants, NewHJCNativeDenomInvariant(app.nativeStakingKeeper, app.nativeMintKeeper))
 	invariants = append(invariants, additionalInvariants...)
-	handler := NewHJCGuardedModuleMigrationHandler(app.ModuleManager, app.Configurator, invariants...)
+	handler := NewHJCGuardedModuleMigrationHandler(app.moduleManager, app.configurator, invariants...)
 	return RegisterHJCUpgradeHandler(app.upgradeKeeper, name, handler)
 }
