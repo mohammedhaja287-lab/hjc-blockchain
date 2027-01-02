@@ -55,11 +55,14 @@ func NewHJCModuleMigrationHandler(
 	configurator module.Configurator,
 ) upgradetypes.UpgradeHandler {
 	return func(ctx context.Context, _ upgradetypes.Plan, fromVM module.VersionMap) (module.VersionMap, error) {
-		if err := validateHJCModuleManager(manager); err != nil {
-			return nil, fmt.Errorf("HJC migration module validation failed: %w", err)
+		if manager == nil {
+			return nil, fmt.Errorf("HJC module manager is required for migrations")
 		}
 		if configurator == nil {
 			return nil, fmt.Errorf("HJC module configurator is required for migrations")
+		}
+		if err := validateHJCModuleManager(manager); err != nil {
+			return nil, fmt.Errorf("HJC migration module validation failed: %w", err)
 		}
 		if fromVM == nil {
 			return nil, fmt.Errorf("HJC source module version map is required")
