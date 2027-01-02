@@ -281,7 +281,7 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
   [[ -n "${NODE_IDS[$i]}" ]] || fail "could not read node ID for validator $i"
   set_toml "rpc" "laddr" "tcp://127.0.0.1:${RPC_PORTS[$i]}" string "${HOMES[$i]}/config/config.toml"
   set_toml "p2p" "laddr" "tcp://127.0.0.1:${P2P_PORTS[$i]}" string "${HOMES[$i]}/config/config.toml"
-  set_toml "p2p" "pex" "false" bool "${HOMES[$i]}/config/config.toml"
+  set_toml "p2p" "pex" "true" bool "${HOMES[$i]}/config/config.toml"
   set_toml "p2p" "addr_book_strict" "false" bool "${HOMES[$i]}/config/config.toml"
   set_toml "p2p" "allow_duplicate_ip" "true" bool "${HOMES[$i]}/config/config.toml"
   set_toml "consensus" "timeout_commit" "5s" string "${HOMES[$i]}/config/config.toml"
@@ -401,15 +401,22 @@ load_height="$(common_height)"
 load_supply="$(supply_at 0 "$load_height")"
 load_balance="$(balance_at 0 "$RECIPIENT_ADDRESS" "$load_height")"
 load_start_ns="$(date +%s%N)"
-load_transactions=5
-for tx_index in $(seq 1 "$load_transactions"); do
-  load_output="$("$HJCD" tx bank send "${VALIDATOR_ADDRESSES[0]}" "$RECIPIENT_ADDRESS" 100uhjc \
-    --from validator0 --keyring-backend test --chain-id "$CHAIN_ID" \
-    --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --home "${HOMES[0]}" \
-    --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
-  load_hash="$(jq -er '.txhash' <<<"$load_output")"
-  load_tx_height="$(wait_for_tx 0 "$load_hash")"
-  wait_for_network_height "$load_tx_height"
+load_batches=3
+transactions_per_batch=5
+load_transactions=$((load_batches * transactions_per_batch))
+for batch_index in $(seq 1 "$load_batches"); do
+  batch_start_height="$(common_height)"
+  for tx_index in $(seq 1 "$transactions_per_batch"); do
+    load_output="$("$HJCD" tx bank send "${VALIDATOR_ADDRESSES[0]}" "$RECIPIENT_ADDRESS" 100uhjc \
+      --from validator0 --keyring-backend test --chain-id "$CHAIN_ID" \
+      --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --home "${HOMES[0]}" \
+      --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
+    load_hash="$(jq -er '.txhash' <<<"$load_output")"
+    load_tx_height="$(wait_for_tx 0 "$load_hash")"
+    wait_for_network_height "$load_tx_height"
+  done
+  batch_end_height="$(common_height)"
+  echo "INFO: load batch $batch_index/$load_batches committed $transactions_per_batch transactions across heights $batch_start_height-$batch_end_height"
 done
 load_end_ns="$(date +%s%N)"
 load_elapsed_ms=$(( (load_end_ns - load_start_ns) / 1000000 ))
@@ -649,5 +656,72 @@ sync_supply="$("$HJCD" query bank total-supply-of uhjc --home "$SYNC_HOME" \
   jq -er 'select(.amount.denom == "uhjc") | .amount.amount | tonumber')"
 (( sync_supply <= 21000000000000 )) || fail "state-sync observer reports supply above the HJC maximum"
 echo "PASS: fresh non-validator bootstrapped by CometBFT state sync (earliest height $sync_earliest), AppHash matched at height $sync_height, supply $sync_supply uhjc"
+
+# Verify genuine seed-node peer discovery, separately from the persistent-peer mesh.
+# A dedicated CometBFT seed-mode process learns validator addresses via PEX;
+# a fresh observer knows only the seed address and must discover validators.
+SEED_HOME="$ROOT/seed-node"
+SEED_RPC_PORT=26817
+SEED_P2P_PORT=26816
+"$HJCD" init hjc-private-seed --chain-id "$CHAIN_ID" --home "$SEED_HOME" >/dev/null
+cp "${HOMES[0]}/config/genesis.json" "$SEED_HOME/config/genesis.json"
+SEED_NODE_ID="$("$HJCD" comet show-node-id --home "$SEED_HOME")"
+set_toml "rpc" "laddr" "tcp://127.0.0.1:$SEED_RPC_PORT" string "$SEED_HOME/config/config.toml"
+set_toml "p2p" "laddr" "tcp://127.0.0.1:$SEED_P2P_PORT" string "$SEED_HOME/config/config.toml"
+set_toml "p2p" "pex" "true" bool "$SEED_HOME/config/config.toml"
+set_toml "p2p" "seed_mode" "true" bool "$SEED_HOME/config/config.toml"
+set_toml "p2p" "addr_book_strict" "false" bool "$SEED_HOME/config/config.toml"
+set_toml "p2p" "allow_duplicate_ip" "true" bool "$SEED_HOME/config/config.toml"
+seed_peers=""
+for i in 0 1 2 3; do
+  [[ -n "$seed_peers" ]] && seed_peers+=","
+  seed_peers+="${NODE_IDS[$i]}@127.0.0.1:${P2P_PORTS[$i]}"
+done
+set_toml "p2p" "persistent_peers" "$seed_peers" string "$SEED_HOME/config/config.toml"
+"$HJCD" start --home "$SEED_HOME" --minimum-gas-prices 0uhjc --log_level info \
+  --grpc-web.enable=false --rpc.pprof_laddr "127.0.0.1:6180" >>"$ROOT/seed-node.log" 2>&1 &
+SEED_PID=$!
+# Ensure cleanup always terminates the dedicated seed process.
+if [[ -n "$SEED_PID" ]]; then
+  :
+fi
+seed_ready=false
+for attempt in $(seq 1 90); do
+  seed_peers_seen="$(curl --fail --silent "http://127.0.0.1:$SEED_RPC_PORT/net_info" 2>/dev/null | jq -r '.result.n_peers // 0' 2>/dev/null || echo 0)"
+  if (( seed_peers_seen >= 2 )); then seed_ready=true; break; fi
+  kill -0 "$SEED_PID" 2>/dev/null || fail "seed node exited before learning validator peers"
+  sleep 1
+done
+[[ "$seed_ready" == "true" ]] || fail "seed node did not learn validator peers through PEX"
+
+DISCOVERY_HOME="$ROOT/seed-discovery-observer"
+DISCOVERY_RPC_PORT=26827
+DISCOVERY_P2P_PORT=26826
+"$HJCD" init hjc-seed-discovery-observer --chain-id "$CHAIN_ID" --home "$DISCOVERY_HOME" >/dev/null
+cp "${HOMES[0]}/config/genesis.json" "$DISCOVERY_HOME/config/genesis.json"
+set_toml "rpc" "laddr" "tcp://127.0.0.1:$DISCOVERY_RPC_PORT" string "$DISCOVERY_HOME/config/config.toml"
+set_toml "p2p" "laddr" "tcp://127.0.0.1:$DISCOVERY_P2P_PORT" string "$DISCOVERY_HOME/config/config.toml"
+set_toml "p2p" "pex" "true" bool "$DISCOVERY_HOME/config/config.toml"
+set_toml "p2p" "addr_book_strict" "false" bool "$DISCOVERY_HOME/config/config.toml"
+set_toml "p2p" "allow_duplicate_ip" "true" bool "$DISCOVERY_HOME/config/config.toml"
+set_toml "p2p" "seeds" "$SEED_NODE_ID@127.0.0.1:$SEED_P2P_PORT" string "$DISCOVERY_HOME/config/config.toml"
+"$HJCD" start --home "$DISCOVERY_HOME" --minimum-gas-prices 0uhjc --log_level info \
+  --grpc-web.enable=false --rpc.pprof_laddr "127.0.0.1:6190" >>"$ROOT/seed-discovery-observer.log" 2>&1 &
+DISCOVERY_PID=$!
+discovery_passed=false
+for attempt in $(seq 1 180); do
+  discovered_peers="$(curl --fail --silent "http://127.0.0.1:$DISCOVERY_RPC_PORT/net_info" 2>/dev/null | jq -r '.result.n_peers // 0' 2>/dev/null || echo 0)"
+  discovery_height="$(curl --fail --silent "http://127.0.0.1:$DISCOVERY_RPC_PORT/status" 2>/dev/null | jq -r '.result.sync_info.latest_block_height // "0" | tonumber' 2>/dev/null || echo 0)"
+  if (( discovered_peers >= 2 && discovery_height >= restore_common )); then
+    discovery_passed=true
+    break
+  fi
+  kill -0 "$DISCOVERY_PID" 2>/dev/null || fail "seed-discovery observer exited before joining the network"
+  sleep 1
+done
+[[ "$discovery_passed" == "true" ]] || fail "fresh observer did not discover validator peers from the seed and sync to height $restore_common"
+discovery_hash="$(curl --fail --silent "http://127.0.0.1:$DISCOVERY_RPC_PORT/commit?height=$restore_common" | jq -er '.result.signed_header.header.app_hash')"
+[[ "$discovery_hash" == "$restore_reference_hash" ]] || fail "seed-discovered observer AppHash mismatch at height $restore_common"
+echo "PASS: dedicated seed-mode node distributed validator peers; fresh observer discovered $discovered_peers peers and synced to height $discovery_height with matching AppHash"
 
 echo "PASS: private testnet uses loopback RPC/P2P, persistent peers, 5s commit timeout, and 4 MiB max block bytes"
