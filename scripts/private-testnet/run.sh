@@ -104,7 +104,8 @@ start_node() {
   local i="$1"
   local home="${HOMES[$i]}"
   local log="$ROOT/node$i.log"
-  "$HJCD" start --home "$home" --minimum-gas-prices 0uhjc --log_level info >>"$log" 2>&1 &
+  "$HJCD" start --home "$home" --minimum-gas-prices 0uhjc --log_level info \
+    --grpc-web.enable=false --rpc.pprof_laddr "127.0.0.1:$((6060 + i * 10))" >>"$log" 2>&1 &
   PIDS[$i]=$!
 }
 
