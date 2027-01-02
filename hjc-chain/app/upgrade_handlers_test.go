@@ -164,12 +164,11 @@ func TestHJCAppRegistersGuardedHandlerWithLiveBankKeeper(t *testing.T) {
 	}
 }
 
-
 func TestHJCUpgradeKeeperExecutesGuardedMigrationAgainstLiveBankSupply(t *testing.T) {
 	tests := []struct {
-		name       string
-		supply     int64
-		wantErr    bool
+		name    string
+		supply  int64
+		wantErr bool
 	}{
 		{name: "exact maximum supply", supply: MaxSupplyBaseUnits},
 		{name: "over maximum supply", supply: MaxSupplyBaseUnits + 1, wantErr: true},
