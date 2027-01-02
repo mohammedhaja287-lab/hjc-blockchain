@@ -51,7 +51,7 @@ type HJCApp struct {
 	nativeMintKeeper      mintkeeper.Keeper
 	moduleManager         *module.Manager
 	BasicModuleManager    module.BasicManager
-	configurator           module.Configurator
+	configurator          module.Configurator
 }
 
 // NewHJCAppFoundation creates a consistent BaseApp + core-keeper foundation.
