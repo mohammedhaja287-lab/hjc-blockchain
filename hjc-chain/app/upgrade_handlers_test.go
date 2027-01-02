@@ -121,7 +121,7 @@ func TestHJCAppRegistersGuardedHandlerWithLiveBankKeeper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construct HJC application: %v", err)
 	}
-	if hjc.ModuleManager == nil || hjc.Configurator == nil || hjc.upgradeKeeper == nil {
+	if hjc.moduleManager == nil || hjc.configurator == nil || hjc.upgradeKeeper == nil {
 		t.Fatal("HJC migration dependencies were not initialized")
 	}
 
@@ -199,7 +199,7 @@ func TestHJCUpgradeKeeperExecutesGuardedMigrationAgainstLiveBankSupply(t *testin
 				t.Fatalf("set HJC mint params: %v", err)
 			}
 
-			versionMap := hjc.ModuleManager.GetVersionMap()
+			versionMap := hjc.moduleManager.GetVersionMap()
 			if err := hjc.upgradeKeeper.SetModuleVersionMap(ctx, versionMap); err != nil {
 				t.Fatalf("store source module version map: %v", err)
 			}
