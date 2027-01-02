@@ -216,9 +216,11 @@ echo "Stage 4 private testnet: initializing $VALIDATORS validators on $CHAIN_ID"
 # Each validator gets an independent node key and CometBFT private validator key.
 for i in $(seq 0 $((VALIDATORS - 1))); do
   "$HJCD" init "hjc-private-validator-$i" --chain-id "$CHAIN_ID" --home "${HOMES[$i]}" >/dev/null
-  "$HJCD" keys add "validator$i" --keyring-backend test --home "${HOMES[$i]}" >/dev/null
+  "$HJCD" keys add "validator$i" --keyring-backend test --home "${HOMES[$i]}" \
+    >/dev/null 2>"$ROOT/keys-validator$i.log"
 done
-"$HJCD" keys add recipient --keyring-backend test --home "${HOMES[0]}" >/dev/null
+"$HJCD" keys add recipient --keyring-backend test --home "${HOMES[0]}" \
+  >/dev/null 2>"$ROOT/keys-recipient.log"
 
 declare -a VALIDATOR_ADDRESSES
 for i in $(seq 0 $((VALIDATORS - 1))); do
