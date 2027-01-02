@@ -18,16 +18,16 @@ import (
 // before fee deduction or signer/account mutation.
 type malformedAnteTx struct{}
 
-func (malformedAnteTx) GetMsgs() []sdk.Msg { return nil }
+func (malformedAnteTx) GetMsgs() []sdk.Msg                    { return nil }
 func (malformedAnteTx) GetMsgsV2() ([]protov2.Message, error) { return nil, nil }
-func (malformedAnteTx) ValidateBasic() error { return nil }
-func (malformedAnteTx) GetTimeoutHeight() uint64 { return 0 }
-func (malformedAnteTx) GetTimeoutTimeStamp() time.Time { return time.Time{} }
-func (malformedAnteTx) GetMemo() string { return "" }
-func (malformedAnteTx) GetGas() uint64 { return 0 }
-func (malformedAnteTx) GetFee() sdk.Coins { return nil }
-func (malformedAnteTx) FeePayer() []byte { return nil }
-func (malformedAnteTx) FeeGranter() []byte { return nil }
+func (malformedAnteTx) ValidateBasic() error                  { return nil }
+func (malformedAnteTx) GetTimeoutHeight() uint64              { return 0 }
+func (malformedAnteTx) GetTimeoutTimeStamp() time.Time        { return time.Time{} }
+func (malformedAnteTx) GetMemo() string                       { return "" }
+func (malformedAnteTx) GetGas() uint64                        { return 0 }
+func (malformedAnteTx) GetFee() sdk.Coins                     { return nil }
+func (malformedAnteTx) FeePayer() []byte                      { return nil }
+func (malformedAnteTx) FeeGranter() []byte                    { return nil }
 
 func TestNewHJCAppConstructsCompleteApplication(t *testing.T) {
 	opts := viper.New()
