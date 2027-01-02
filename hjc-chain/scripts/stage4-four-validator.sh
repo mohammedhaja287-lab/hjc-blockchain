@@ -273,6 +273,31 @@ done
 }
 jq -e --arg chain "$CHAIN_ID" '.result.node_info.network == $chain' "$EVIDENCE/status-4.json" >/dev/null || fail "fifth node has wrong chain ID"
 
+# Verify snapshot lifecycle events from retained source and recovery logs.
+grep -Fq 'creating state snapshot' "$EVIDENCE/node-0.log" || fail "source log lacks snapshot creation event"
+grep -Fq 'completed state snapshot' "$EVIDENCE/node-0.log" || fail "source log lacks completed snapshot event"
+grep -Fq 'Discovered new snapshot' "$EVIDENCE/node-4-state-sync.log" || fail "recovery log lacks peer snapshot discovery"
+grep -Fq 'Offering snapshot to ABCI app' "$EVIDENCE/node-4-state-sync.log" || fail "recovery log lacks snapshot offer"
+grep -Fq 'Applied snapshot chunk to ABCI app' "$EVIDENCE/node-4-state-sync.log" || fail "recovery log lacks applied snapshot chunk"
+grep -Fq 'Snapshot restored' "$EVIDENCE/node-4-state-sync.log" || fail "recovery log lacks snapshot restored event"
+
+# This daemon embeds the ABCI application through CometBFT's localClient;
+# there is intentionally no separate TCP ABCI listener. Verify that fact in
+# each retained daemon log and verify all externally exposed test listeners.
+for i in 0 1 2 3; do
+  grep -Fq 'connection=snapshot' "$EVIDENCE/node-$i.log" || fail "node $i missing ABCI snapshot connection log"
+  grep -Fq 'impl=localClient' "$EVIDENCE/node-$i.log" || fail "node $i is not using in-process ABCI localClient"
+done
+grep -Fq 'connection=snapshot' "$EVIDENCE/node-4-state-sync.log" || fail "fifth node missing ABCI snapshot connection log"
+grep -Fq 'impl=localClient' "$EVIDENCE/node-4-state-sync.log" || fail "fifth node is not using in-process ABCI localClient"
+ss -ltnH >"$EVIDENCE/listening-tcp.txt"
+for port in "${RPC_PORTS[@]}" "${P2P_PORTS[@]}" "$fifth_rpc" "$fifth_p2p"; do
+  grep -Eq ":$port([[:space:]]|$)" "$EVIDENCE/listening-tcp.txt" || fail "expected TCP listener on port $port is missing"
+done
+if grep -Eq '[:.]26658([[:space:]]|$)' "$EVIDENCE/listening-tcp.txt"; then
+  fail "unexpected standalone ABCI TCP listener on default port 26658"
+fi
+
 # Compare restored block identity, AppHash, balances, supply and validator set.
 common_recovery_height="$fifth_height"
 for i in 0 1 2 3; do
@@ -295,6 +320,10 @@ jq -r '.result.block.header.app_hash' "$EVIDENCE/recovery-block-fifth.json" >>"$
 "$HJCD" query bank balances "${ADDRESSES[1]}" --height "$common_recovery_height" --home "$fifth_home" --node "tcp://127.0.0.1:$fifth_rpc" --output json >"$EVIDENCE/recovery-balances-fifth.json"
 "$HJCD" query bank total-supply-of uhjc --height "$common_recovery_height" --home "$fifth_home" --node "tcp://127.0.0.1:$fifth_rpc" --output json >"$EVIDENCE/recovery-supply-fifth.json"
 "$HJCD" query staking validators --height "$common_recovery_height" --home "$fifth_home" --node "tcp://127.0.0.1:$fifth_rpc" --output json >"$EVIDENCE/recovery-validators-fifth.json"
+"$HJCD" query bank denom-metadata uhjc --height "$common_recovery_height" --home "$fifth_home" --node "tcp://127.0.0.1:$fifth_rpc" --output json >"$EVIDENCE/recovery-denom-metadata-fifth.json"
+"$HJCD" query bank denom-metadata uhjc --height "$common_recovery_height" --home "${HOMES[0]}" --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --output json >"$EVIDENCE/recovery-denom-metadata-source.json"
+jq -e '.metadata.base == "uhjc" and .metadata.display == "HJC" and any(.metadata.denom_units[]; .denom == "HJC" and .exponent == 6)' "$EVIDENCE/recovery-denom-metadata-fifth.json" >/dev/null || fail "restored node denomination metadata or six-decimal precision is incorrect"
+diff -u <(jq -S . "$EVIDENCE/recovery-denom-metadata-source.json") <(jq -S . "$EVIDENCE/recovery-denom-metadata-fifth.json") || fail "restored denomination metadata differs from source"
 "$HJCD" query bank balances "${ADDRESSES[1]}" --height "$common_recovery_height" --home "${HOMES[0]}" --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --output json >"$EVIDENCE/recovery-balances-source.json"
 "$HJCD" query bank total-supply-of uhjc --height "$common_recovery_height" --home "${HOMES[0]}" --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --output json >"$EVIDENCE/recovery-supply-source.json"
 "$HJCD" query staking validators --height "$common_recovery_height" --home "${HOMES[0]}" --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --output json >"$EVIDENCE/recovery-validators-source.json"
@@ -323,5 +352,10 @@ PASS: CometBFT state-sync restored a clean fifth node from a peer snapshot and c
 PASS: restored block IDs and AppHashes match all four source validators at height $common_recovery_height
 PASS: restored recipient balances, total supply and validator state match the source at height $common_recovery_height
 PASS: restored 600 uhjc delegation and 400 uhjc unbonding state match the source
+PASS: source snapshot creation/completion and peer discovery/offer/apply/restore lifecycle events present in retained logs
+PASS: ABCI uses in-process localClient on all five nodes; no standalone TCP ABCI listener
+PASS: all RPC/P2P listeners are present on distinct configured ports
+PASS: restored fifth node denomination metadata confirms uhjc base, HJC display and exponent 6
+PASS: retained evidence includes machine-readable state comparisons and all five node logs
 EOF
 cat "$EVIDENCE/result.txt"
