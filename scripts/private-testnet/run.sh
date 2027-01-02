@@ -370,6 +370,34 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
 done
 echo "PASS: unbonding committed across all validators without changing total supply"
 
+# Run a bounded multi-transaction load batch and compare committed state on
+# every validator. This is a repeatable smoke/load sample, not a capacity test.
+load_height="$(common_height)"
+load_supply="$(supply_at 0 "$load_height")"
+load_balance="$(balance_at 0 "$RECIPIENT_ADDRESS" "$load_height")"
+load_start_ns="$(date +%s%N)"
+load_transactions=5
+for tx_index in $(seq 1 "$load_transactions"); do
+  load_output="$("$HJCD" tx bank send "${VALIDATOR_ADDRESSES[0]}" "$RECIPIENT_ADDRESS" 100uhjc \
+    --from validator0 --keyring-backend test --chain-id "$CHAIN_ID" \
+    --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --home "${HOMES[0]}" \
+    --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
+  load_hash="$(jq -er '.txhash' <<<"$load_output")"
+  load_tx_height="$(wait_for_tx 0 "$load_hash")"
+  wait_for_network_height "$load_tx_height"
+done
+load_end_ns="$(date +%s%N)"
+load_elapsed_ms=$(( (load_end_ns - load_start_ns) / 1000000 ))
+load_final_height="$(common_height)"
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  got_balance="$(balance_at "$i" "$RECIPIENT_ADDRESS" "$load_final_height")"
+  [[ "$got_balance" -eq "$((load_balance + load_transactions * 100))" ]] || fail "node $i recipient balance mismatch after load batch"
+  got_supply="$(supply_at "$i" "$load_final_height")"
+  [[ "$got_supply" -eq "$load_supply" ]] || fail "node $i total supply changed during load batch"
+done
+(( load_elapsed_ms > 0 )) || fail "load batch elapsed time was not measurable"
+echo "PASS: $load_transactions sequential transactions converged across four validators in ${load_elapsed_ms}ms at height $load_final_height"
+
 # Exercise a validator failure: three of four validators must continue to
 # commit blocks, then the stopped validator must rejoin and catch up.
 pre_failure_height="$(common_height)"
