@@ -1,6 +1,6 @@
 # HJC Private Testnet Operations Runbook
 
-Status: **DRAFT — Stage 4 testnet procedures; not production operations guidance**
+Status: **DRAFT — Stage 4 private-testnet procedures; selected recovery/discovery checks verified; not production operations guidance**
 
 ## Scope and safety boundary
 
@@ -57,9 +57,9 @@ Alert on stalled height, repeated peer loss, AppHash divergence, unexpected supp
 ## Stage 4 limitations
 
 - The current automated testnet validates a four-validator local persistent-peer mesh and validator restart/rejoin.
-- Same-validator cold backup/restore and independent non-validator cold recovery passed CI run 53296265359. The independent restore retained a newly generated node/consensus identity and verified AppHash, recipient balance, supply, and catch-up.
-- Fresh non-validator CometBFT state-sync/snapshot bootstrap passed CI run 53296265359; the harness requires the explicit "Snapshot restored" event, a height above the trust height, catching_up=false, and a matching AppHash.
-- The harness has been extended to test a dedicated seed-mode node and a fresh observer that starts with only the seed address, plus three batches of five transactions. These additions are pending their next CI run.
-- The earlier five-transaction sample took 24,279 ms. This is not a sustained capacity benchmark and no throughput/SLA claim should be inferred.
-- Existing upgrade-handler unit/integration tests validate guarded migration behavior, but no two-binary software-upgrade rehearsal has yet been performed. The testnet must not be declared upgrade-rehearsal complete until an old binary and a new binary are run against the same test-only chain state.
+- Same-validator cold backup/restore and independent non-validator cold recovery passed CI run 53296866882. The independent restore retained a newly generated node/consensus identity and verified AppHash, recipient balance, supply, and catch-up.
+- Fresh non-validator CometBFT state-sync/snapshot bootstrap passed CI run 53296866882; the harness requires the explicit "Snapshot restored" event, a height above the trust height, catching_up=false, and a matching AppHash.
+- Dedicated seed discovery passed CI run 53296866882: a fresh observer using only the seed address discovered 6 peers, synced to height 27, and matched the source AppHash. The three-batch load sample also passed: 15 transactions committed across heights 9–24 in 76,588 ms, with four-validator convergence. This bounded sample is not a sustained capacity benchmark.
+- The earlier five-transaction sample took 24,279 ms; the later 15-transaction sample took 76,588 ms. Neither is a sustained capacity benchmark and no throughput/SLA claim should be inferred.
+- Existing upgrade-handler unit/integration tests validate guarded migration behavior, but no two-binary software-upgrade rehearsal has yet been performed. The repository currently has no released/tagged pair of distinct HJC application binaries; identical binaries must not be presented as an upgrade rehearsal. The testnet must not be declared upgrade-rehearsal complete until an old binary and a new binary are run against the same test-only chain state.
 - This document is operational guidance for a private test environment, not an independent security audit or production runbook.
