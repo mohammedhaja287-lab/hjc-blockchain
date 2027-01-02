@@ -47,7 +47,7 @@ type HJCStakingAppModule struct {
 	keeper *stakingkeeper.Keeper
 }
 
-func NewHJCStakingAppModule(
+func newHJCStakingAppModule(
 	cdc codec.Codec,
 	keeper *stakingkeeper.Keeper,
 	accountKeeper stakingtypes.AccountKeeper,
@@ -87,17 +87,19 @@ func (s hjcStakingMsgServer) UpdateParams(
 // denomination or raise/remove the SDK mint module's secondary supply ceiling.
 type HJCMintAppModule struct {
 	mintmodule.AppModule
-	keeper mintkeeper.Keeper
+	keeper      mintkeeper.Keeper
+	initialized bool
 }
 
-func NewHJCMintAppModule(
+func newHJCMintAppModule(
 	cdc codec.Codec,
 	keeper mintkeeper.Keeper,
 	accountKeeper minttypes.AccountKeeper,
 ) HJCMintAppModule {
 	return HJCMintAppModule{
-		AppModule: mintmodule.NewAppModule(cdc, keeper, accountKeeper, nil),
-		keeper:    keeper,
+		AppModule:   mintmodule.NewAppModule(cdc, keeper, accountKeeper, nil),
+		keeper:      keeper,
+		initialized: true,
 	}
 }
 
