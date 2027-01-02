@@ -173,20 +173,29 @@ func NewHJCModuleManager(modules ...module.AppModule) (*module.Manager, error) {
 	return manager, nil
 }
 
-// ConfigureHJCModuleManager applies the canonical HJC lifecycle order and
-// registers module services with the supplied configurator. It deliberately
-// does not construct modules or keepers; those must be wired by HJCApp.
-func ConfigureHJCModuleManager(manager *module.Manager, configurator module.Configurator) error {
+// validateHJCModuleManager rechecks the public SDK module map immediately before
+// consensus lifecycle or migration execution. The SDK exposes Manager.Modules,
+// so construction-time validation alone is not sufficient.
+func validateHJCModuleManager(manager *module.Manager) error {
 	if manager == nil {
 		return fmt.Errorf("HJC module manager is required")
-	}
-	if configurator == nil {
-		return fmt.Errorf("HJC module configurator is required")
 	}
 	if err := validateHJCModuleImplementations(manager.Modules); err != nil {
 		return fmt.Errorf("invalid HJC module manager: %w", err)
 	}
+	return nil
+}
 
+// ConfigureHJCModuleManager applies the canonical HJC lifecycle order and
+// registers module services with the supplied configurator. It deliberately
+// does not construct modules or keepers; those must be wired by HJCApp.
+func ConfigureHJCModuleManager(manager *module.Manager, configurator module.Configurator) error {
+	if err := validateHJCModuleManager(manager); err != nil {
+		return err
+	}
+	if configurator == nil {
+		return fmt.Errorf("HJC module configurator is required")
+	}
 	if err := manager.RegisterServices(configurator); err != nil {
 		return fmt.Errorf("register HJC module services: %w", err)
 	}
