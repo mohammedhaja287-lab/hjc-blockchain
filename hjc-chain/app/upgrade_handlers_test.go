@@ -5,6 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"cosmossdk.io/log/v2"
+	dbm "github.com/cosmos/cosmos-db"
+	"github.com/spf13/viper"
+
 	"github.com/cosmos/cosmos-sdk/types/module"
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 )
@@ -94,5 +98,36 @@ func TestNewHJCModuleMigrationHandlerRejectsMissingDependencies(t *testing.T) {
 	_, err = handler(context.Background(), upgradetypes.Plan{}, module.VersionMap{"auth": 1})
 	if err == nil || !strings.Contains(err.Error(), "configurator is required") {
 		t.Fatalf("expected missing configurator error, got %v", err)
+	}
+}
+
+
+func TestHJCAppRegistersUpgradeHandlerWithRealSDKKeeper(t *testing.T) {
+	opts := viper.New()
+	opts.Set("home", t.TempDir())
+
+	hjc, err := NewHJCApp(
+		log.NewNopLogger(),
+		dbm.NewMemDB(),
+		opts,
+		t.TempDir(),
+		nil,
+	)
+	if err != nil {
+		t.Fatalf("construct HJC application: %v", err)
+	}
+	if hjc.UpgradeKeeper == nil {
+		t.Fatal("real SDK UpgradeKeeper was not initialized")
+	}
+
+	const planName = "test-approved-plan"
+	if err := hjc.RegisterHJCUpgradeHandler(planName, validTestHJCUpgradeHandler); err != nil {
+		t.Fatalf("register handler with real SDK keeper: %v", err)
+	}
+	if !hjc.UpgradeKeeper.HasHandler(planName) {
+		t.Fatal("real SDK UpgradeKeeper does not contain the exact registered plan name")
+	}
+	if err := hjc.RegisterHJCUpgradeHandler(planName, validTestHJCUpgradeHandler); err == nil {
+		t.Fatal("duplicate registration on real SDK UpgradeKeeper must fail")
 	}
 }
