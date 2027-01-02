@@ -45,14 +45,14 @@ func NewHJCApp(
 		return nil, fmt.Errorf("HJC node home path is required")
 	}
 
-	hjcApp, err := NewHJCAppFoundation(logger, db, appOpts, baseAppOptions...)
+	hjcApp, err := newHJCAppFoundation(logger, db, appOpts, baseAppOptions...)
 	if err != nil {
 		return nil, err
 	}
-	if err := hjcApp.InitializeHJCModuleKeepers(homePath, skipUpgradeHeights); err != nil {
+	if err := hjcApp.initializeHJCModuleKeepers(homePath, skipUpgradeHeights); err != nil {
 		return nil, fmt.Errorf("initialize HJC module keepers: %w", err)
 	}
-	if err := hjcApp.InitializeHJCModules(); err != nil {
+	if err := hjcApp.initializeHJCModules(); err != nil {
 		return nil, fmt.Errorf("initialize HJC modules and lifecycle: %w", err)
 	}
 
