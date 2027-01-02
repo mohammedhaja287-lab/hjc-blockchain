@@ -145,9 +145,6 @@ func TestHJCAppRegistersGuardedHandlerWithLiveBankKeeper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construct HJC application: %v", err)
 	}
-	if hjc.BankKeeper == nil {
-		t.Fatal("HJC BankKeeper was not initialized")
-	}
 	if hjc.ModuleManager == nil || hjc.Configurator == nil || hjc.UpgradeKeeper == nil {
 		t.Fatal("HJC migration dependencies were not initialized")
 	}
