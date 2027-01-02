@@ -64,8 +64,8 @@ func NewHJCModuleMigrationHandler(
 		if err := validateHJCModuleManager(manager); err != nil {
 			return nil, fmt.Errorf("HJC migration module validation failed: %w", err)
 		}
-		if fromVM == nil {
-			return nil, fmt.Errorf("HJC source module version map is required")
+		if err := validateHJCSourceModuleVersionMap(manager, fromVM); err != nil {
+			return nil, fmt.Errorf("HJC migration source version validation failed: %w", err)
 		}
 		return manager.RunMigrations(ctx, configurator, fromVM)
 	}
