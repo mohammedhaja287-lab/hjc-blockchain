@@ -1,6 +1,6 @@
 # HJC Stage 4 — Private Testnet
 
-Status: **IN PROGRESS — discovery and testnet harness design**
+Status: **IN PROGRESS — multi-validator, discovery, load, and recovery checks verified; final upgrade/review items remain**
 Starting point: Stage 3 code milestone, commit `25345593b5f7a41314ef750937c28237e3715991`
 Branch: `stage-4-private-testnet`
 
@@ -109,12 +109,12 @@ This verifies the first local multi-validator testnet milestone. It does **not**
 
 ## 8. Remaining Stage 4 Work
 
-1. Seed-node discovery is now implemented in the CI harness using a dedicated CometBFT seed-mode node and a fresh observer with no persistent peers; pending CI verification.
-2. Same-validator cold backup/restore and independent non-validator cold recovery are implemented and passed CI run 53296265359, including AppHash, balance, supply, and catch-up comparisons.
-3. Fresh non-validator CometBFT state-sync/snapshot bootstrap passed CI run 53296265359, including snapshot-restored evidence and AppHash comparison.
-4. The load harness now runs three batches of five transactions and records each batch's height range and total elapsed time; pending CI verification. The earlier five-transaction sample completed in 24,279 ms, so it was only a smoke sample, not a sustained capacity benchmark.
+1. Dedicated CometBFT seed-node discovery passed CI run 53296866882: a fresh observer configured only with the seed address discovered 6 peers, synced to height 27, and matched the source AppHash.
+2. Same-validator cold backup/restore and independent non-validator cold recovery passed CI run 53296866882, including AppHash, recipient balance, supply, fresh node/consensus identity, and catch-up comparisons.
+3. Fresh non-validator CometBFT state-sync/snapshot bootstrap passed CI run 53296866882, including explicit snapshot-restored evidence, catch-up completion, and AppHash comparison.
+4. Three batches of five transactions passed CI run 53296866882: 15 transactions committed across heights 9–24 in 76,588 ms, with convergence across all four validators. This is a bounded functional load sample, not a sustained capacity benchmark or throughput/SLA claim.
 5. Document private RPC access, monitoring, validator-key custody, backups, and incident response.
 6. Rehearse an approved test-only software upgrade without inventing a production plan name.
-7. Run a final Stage 4 review and CI pass before declaring Stage 4 complete. A real two-binary software-upgrade rehearsal remains unverified: existing upgrade-keeper handler tests are not a substitute for upgrading a running testnet between versioned binaries.
+7. Run a final Stage 4 review and CI pass before declaring Stage 4 complete. A real two-binary software-upgrade rehearsal remains unverified: existing upgrade-keeper handler tests are not a substitute for upgrading a running testnet between versioned binaries. The repository currently has no released/tagged pair of distinct HJC application binaries to rehearse; do not mark this item complete using identical binaries or a fabricated production plan.
 
 Production endpoints, production keys, token allocations, rewards, fees, and mainnet parameters remain out of scope.
