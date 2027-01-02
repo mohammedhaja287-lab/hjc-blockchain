@@ -521,7 +521,7 @@ SYNC_HOME="$ROOT/state-sync-observer"
 SYNC_RPC_PORT=26697
 SYNC_P2P_PORT=26696
 "$HJCD" init hjc-state-sync-observer --chain-id "$CHAIN_ID" --home "$SYNC_HOME" >/dev/null
-cp "\${HOMES[0]}/config/genesis.json" "$SYNC_HOME/config/genesis.json"
+cp "${HOMES[0]}/config/genesis.json" "$SYNC_HOME/config/genesis.json"
 SYNC_NODE_ID="$("$HJCD" comet show-node-id --home "$SYNC_HOME")"
 [[ -n "$SYNC_NODE_ID" ]] || fail "could not read state-sync observer node ID"
 set_toml "rpc" "laddr" "tcp://127.0.0.1:$SYNC_RPC_PORT" string "$SYNC_HOME/config/config.toml"
@@ -529,9 +529,9 @@ set_toml "p2p" "laddr" "tcp://127.0.0.1:$SYNC_P2P_PORT" string "$SYNC_HOME/confi
 set_toml "p2p" "pex" "false" bool "$SYNC_HOME/config/config.toml"
 set_toml "p2p" "addr_book_strict" "false" bool "$SYNC_HOME/config/config.toml"
 set_toml "p2p" "allow_duplicate_ip" "true" bool "$SYNC_HOME/config/config.toml"
-set_toml "p2p" "persistent_peers" "\${NODE_IDS[0]}@127.0.0.1:\${P2P_PORTS[0]},\${NODE_IDS[1]}@127.0.0.1:\${P2P_PORTS[1]},\${NODE_IDS[2]}@127.0.0.1:\${P2P_PORTS[2]}" string "$SYNC_HOME/config/config.toml"
+set_toml "p2p" "persistent_peers" "${NODE_IDS[0]}@127.0.0.1:${P2P_PORTS[0]},${NODE_IDS[1]}@127.0.0.1:${P2P_PORTS[1]},${NODE_IDS[2]}@127.0.0.1:${P2P_PORTS[2]}" string "$SYNC_HOME/config/config.toml"
 set_toml "statesync" "enable" "true" bool "$SYNC_HOME/config/config.toml"
-set_toml "statesync" "rpc_servers" "127.0.0.1:\${RPC_PORTS[0]},127.0.0.1:\${RPC_PORTS[1]}" string "$SYNC_HOME/config/config.toml"
+set_toml "statesync" "rpc_servers" "http://127.0.0.1:${RPC_PORTS[0]},http://127.0.0.1:${RPC_PORTS[1]}" string "$SYNC_HOME/config/config.toml"
 set_toml "statesync" "trust_height" "$sync_trust_height" int "$SYNC_HOME/config/config.toml"
 set_toml "statesync" "trust_hash" "$sync_trust_hash" string "$SYNC_HOME/config/config.toml"
 set_toml "statesync" "trust_period" "168h0m0s" string "$SYNC_HOME/config/config.toml"
