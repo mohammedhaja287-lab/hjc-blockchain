@@ -49,9 +49,9 @@ type HJCApp struct {
 	bankSupplyReader      HJCBankSupplyReader
 	nativeStakingKeeper   *stakingkeeper.Keeper
 	nativeMintKeeper      mintkeeper.Keeper
-	ModuleManager         *module.Manager
+	moduleManager         *module.Manager
 	BasicModuleManager    module.BasicManager
-	Configurator          module.Configurator
+	configurator           module.Configurator
 }
 
 // NewHJCAppFoundation creates a consistent BaseApp + core-keeper foundation.
