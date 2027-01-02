@@ -66,6 +66,10 @@ func TestHJCRejectsModuleManagerMutationBeforeConsensusExecution(t *testing.T) {
 		!strings.Contains(err.Error(), "unapproved implementation") {
 		t.Fatalf("expected mutated module implementation to be rejected, got %v", err)
 	}
+	if _, err := hjc.ExportAppStateAndValidators(false, nil, nil); err == nil ||
+		!strings.Contains(err.Error(), "export module validation failed") {
+		t.Fatalf("expected genesis export to reject mutated module manager, got %v", err)
+	}
 
 	if _, err := hjc.BeginBlocker(sdk.Context{}); err == nil ||
 		!strings.Contains(err.Error(), "BeginBlock module validation failed") {
