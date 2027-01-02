@@ -7,6 +7,9 @@ import (
 
 	"cosmossdk.io/log/v2"
 	dbm "github.com/cosmos/cosmos-db"
+	"github.com/cosmos/cosmos-sdk/testutil"
+	sdk "github.com/cosmos/cosmos-sdk/types"
+	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	"github.com/spf13/viper"
 
 	"github.com/cosmos/cosmos-sdk/types/module"
@@ -158,5 +161,71 @@ func TestHJCAppRegistersGuardedHandlerWithLiveBankKeeper(t *testing.T) {
 	}
 	if err := hjc.RegisterGuardedHJCUpgradeHandler(planName); err == nil {
 		t.Fatal("duplicate guarded handler registration must fail")
+	}
+}
+
+
+func TestHJCUpgradeKeeperExecutesGuardedMigrationAgainstLiveBankSupply(t *testing.T) {
+	tests := []struct {
+		name       string
+		supply     int64
+		wantErr    bool
+	}{
+		{name: "exact maximum supply", supply: MaxSupplyBaseUnits},
+		{name: "over maximum supply", supply: MaxSupplyBaseUnits + 1, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			opts := viper.New()
+			opts.Set("home", t.TempDir())
+
+			hjc, err := NewHJCApp(
+				log.NewNopLogger(),
+				dbm.NewMemDB(),
+				opts,
+				t.TempDir(),
+				nil,
+			)
+			if err != nil {
+				t.Fatalf("construct HJC application: %v", err)
+			}
+
+			ctx := testutil.DefaultContextWithKeys(hjc.StoreKeys, nil, nil)
+			holder := sdk.AccAddress(make([]byte, 20)).String()
+			coins := sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, tt.supply))
+			hjc.BankKeeper.InitGenesis(ctx, &banktypes.GenesisState{
+				Params:   banktypes.DefaultParams(),
+				Balances: []banktypes.Balance{{Address: holder, Coins: coins}},
+				Supply:   coins,
+			})
+
+			versionMap := hjc.ModuleManager.GetVersionMap()
+			if err := hjc.UpgradeKeeper.SetModuleVersionMap(ctx, versionMap); err != nil {
+				t.Fatalf("store source module version map: %v", err)
+			}
+
+			const planName = "test-live-supply-invariant"
+			if err := hjc.RegisterGuardedHJCUpgradeHandler(planName); err != nil {
+				t.Fatalf("register guarded migration handler: %v", err)
+			}
+
+			err = hjc.UpgradeKeeper.ApplyUpgrade(ctx, upgradetypes.Plan{
+				Name:   planName,
+				Height: 1,
+			})
+			if tt.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "exceeds maximum") {
+					t.Fatalf("expected live over-cap supply to abort migration, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("migration with exact maximum live supply should succeed: %v", err)
+			}
+			if got := hjc.BankKeeper.GetSupply(ctx, BaseDenom).Amount; !got.Equal(sdk.NewInt64Coin(BaseDenom, tt.supply).Amount) {
+				t.Fatalf("live bank supply changed during migration: got %s, want %d", got, tt.supply)
+			}
+		})
 	}
 }
