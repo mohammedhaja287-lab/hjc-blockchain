@@ -292,11 +292,11 @@ strip_ansi() {
 # there is intentionally no separate TCP ABCI listener. Verify that fact in
 # each retained daemon log and verify all externally exposed test listeners.
 for i in 0 1 2 3; do
-  strip_ansi "$EVIDENCE/node-$i.log" | grep -Fq 'connection=snapshot' || fail "node $i missing ABCI snapshot connection log"
-  strip_ansi "$EVIDENCE/node-$i.log" | grep -Fq 'impl=localClient' || fail "node $i is not using in-process ABCI localClient"
+  strip_ansi "$EVIDENCE/node-$i.log" | grep -F 'connection=snapshot' >/dev/null || fail "node $i missing ABCI snapshot connection log"
+  strip_ansi "$EVIDENCE/node-$i.log" | grep -F 'impl=localClient' >/dev/null || fail "node $i is not using in-process ABCI localClient"
 done
-strip_ansi "$EVIDENCE/node-4-state-sync.log" | grep -Fq 'connection=snapshot' || fail "fifth node missing ABCI snapshot connection log"
-strip_ansi "$EVIDENCE/node-4-state-sync.log" | grep -Fq 'impl=localClient' || fail "fifth node is not using in-process ABCI localClient"
+strip_ansi "$EVIDENCE/node-4-state-sync.log" | grep -F 'connection=snapshot' >/dev/null || fail "fifth node missing ABCI snapshot connection log"
+strip_ansi "$EVIDENCE/node-4-state-sync.log" | grep -F 'impl=localClient' >/dev/null || fail "fifth node is not using in-process ABCI localClient"
 
 ss -ltnH >"$EVIDENCE/listening-tcp.txt"
 for port in "${RPC_PORTS[@]}" "${P2P_PORTS[@]}" "$fifth_rpc" "$fifth_p2p"; do
