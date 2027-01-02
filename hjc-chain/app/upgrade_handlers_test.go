@@ -121,7 +121,7 @@ func TestHJCAppRegistersUpgradeHandlerWithRealSDKKeeper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construct HJC application: %v", err)
 	}
-	if hjc.UpgradeKeeper == nil {
+	if hjc.upgradeKeeper == nil {
 		t.Fatal("real SDK UpgradeKeeper was not initialized")
 	}
 
@@ -129,7 +129,7 @@ func TestHJCAppRegistersUpgradeHandlerWithRealSDKKeeper(t *testing.T) {
 	if err := hjc.RegisterHJCUpgradeHandler(planName, validTestHJCUpgradeHandler); err != nil {
 		t.Fatalf("register handler with real SDK keeper: %v", err)
 	}
-	if !hjc.UpgradeKeeper.HasHandler(planName) {
+	if !hjc.upgradeKeeper.HasHandler(planName) {
 		t.Fatal("real SDK UpgradeKeeper does not contain the exact registered plan name")
 	}
 	if err := hjc.RegisterHJCUpgradeHandler(planName, validTestHJCUpgradeHandler); err == nil {
@@ -151,7 +151,7 @@ func TestHJCAppRegistersGuardedHandlerWithLiveBankKeeper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construct HJC application: %v", err)
 	}
-	if hjc.ModuleManager == nil || hjc.Configurator == nil || hjc.UpgradeKeeper == nil {
+	if hjc.ModuleManager == nil || hjc.Configurator == nil || hjc.upgradeKeeper == nil {
 		t.Fatal("HJC migration dependencies were not initialized")
 	}
 
@@ -159,7 +159,7 @@ func TestHJCAppRegistersGuardedHandlerWithLiveBankKeeper(t *testing.T) {
 	if err := hjc.RegisterGuardedHJCUpgradeHandler(planName); err != nil {
 		t.Fatalf("register guarded handler with live HJC BankKeeper: %v", err)
 	}
-	if !hjc.UpgradeKeeper.HasHandler(planName) {
+	if !hjc.upgradeKeeper.HasHandler(planName) {
 		t.Fatal("real SDK UpgradeKeeper does not contain guarded handler")
 	}
 	if err := hjc.RegisterGuardedHJCUpgradeHandler(planName); err == nil {
@@ -230,7 +230,7 @@ func TestHJCUpgradeKeeperExecutesGuardedMigrationAgainstLiveBankSupply(t *testin
 			}
 
 			versionMap := hjc.ModuleManager.GetVersionMap()
-			if err := hjc.UpgradeKeeper.SetModuleVersionMap(ctx, versionMap); err != nil {
+			if err := hjc.upgradeKeeper.SetModuleVersionMap(ctx, versionMap); err != nil {
 				t.Fatalf("store source module version map: %v", err)
 			}
 
@@ -239,7 +239,7 @@ func TestHJCUpgradeKeeperExecutesGuardedMigrationAgainstLiveBankSupply(t *testin
 				t.Fatalf("register guarded migration handler: %v", err)
 			}
 
-			err = hjc.UpgradeKeeper.ApplyUpgrade(ctx, upgradetypes.Plan{
+			err = hjc.upgradeKeeper.ApplyUpgrade(ctx, upgradetypes.Plan{
 				Name:   planName,
 				Height: 1,
 			})
