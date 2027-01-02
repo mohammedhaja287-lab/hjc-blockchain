@@ -62,3 +62,54 @@ Do not copy a test helper from a different SDK release. Pin all test helper/API 
 ## Current status
 
 **PLAN DEFINED — IMPLEMENTATION NOT YET VERIFIED.** The existing narrow decorator test is not counted as satisfying these acceptance cases. Production validator-key custody, production network/API configuration, and independent security review remain separate operational gates.
+
+
+## Implementation progress — 2027-01-02
+
+The first real signed-transaction ante regression suite is now implemented in
+`hjc-chain/app/transaction_ante_security_test.go`. It constructs the actual
+HJC application with an in-memory database, uses the production-installed
+`AnteHandler`, production account and restricted bank keepers, the HJC
+`TxConfig`, a real SDK direct-sign-mode bank-send transaction, and real
+secp256k1 signatures.
+
+Named tests currently cover:
+
+- valid signed transaction ante acceptance, sequence increment, and fee
+  deduction;
+- tampered signature rejection;
+- transaction signed by a key unrelated to the sender rejection;
+- future sequence rejection (the test was explicitly renamed to avoid
+  incorrectly calling sequence 1 against expected sequence 0 "stale");
+- wrong chain ID rejection;
+- insufficient fee balance rejection;
+- replay of an already accepted sequence rejection; and
+- signature-verification gas exhaustion rejection.
+
+For rejected cases, the helper runs the production ante handler in a cache
+context and discards the cache on error; tests assert that sender balance and
+sequence remain unchanged. This is evidence for the installed ante chain and
+its state-cache behavior in this test harness.
+
+CI run [#603](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53335921982)
+completed successfully on commit
+`3f93339e794a616cb1e3340bb43b3f54847653a1`, including all-package tests,
+race tests, vet, build, validator recovery, and four-validator integration.
+A follow-up naming-only correction was committed as
+`58ac514b7a8239a2f7d3f9816fb1550508908c55`; its CI run
+[#604](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53336760306)
+was still in progress at the time this note was written.
+
+**Scope limitation:** these tests call the installed ante handler directly.
+They do not submit encoded transactions through BaseApp `CheckTx`,
+`FinalizeBlock`, `Commit`, or restart/replay processing. They do not yet
+assert recipient balance changes from message execution. Therefore the full
+application-pipeline acceptance gate above remains **NOT COMPLETE**. Missing
+cases include explicit public-key/address mismatch, missing/wrong signature
+count, wrong account number, invalid fee denomination/minimum-fee policy,
+feegrant behavior (if enabled), and full CheckTx/FinalizeBlock duplicate and
+restart replay behavior. Do not label the current suite "full BaseApp
+transaction integration".
+
+Production validator-key custody, deployment listener/API hardening, and
+independent security review remain separate operational gates.
