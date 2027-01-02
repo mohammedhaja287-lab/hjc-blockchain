@@ -91,9 +91,9 @@ func SaveWallet(path string, wallet Wallet, password []byte) error {
 	defer zeroBytes(plain)
 
 	envelope := encryptedWalletFile{
-		Version: walletFileVersion,
-		Salt: salt,
-		Nonce: nonce,
+		Version:    walletFileVersion,
+		Salt:       salt,
+		Nonce:      nonce,
 		Ciphertext: gcm.Seal(nil, nonce, plain, walletFileAAD),
 	}
 	encoded, err := json.Marshal(envelope)
