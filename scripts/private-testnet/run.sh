@@ -46,6 +46,9 @@ cleanup() {
   if [[ -n "$SYNC_PID" ]] && kill -0 "$SYNC_PID" 2>/dev/null; then
     kill -TERM "$SYNC_PID" 2>/dev/null || true
   fi
+  if [[ -n "$SYNC_PID" ]]; then
+    wait "$SYNC_PID" 2>/dev/null || true
+  fi
   for i in $(seq 0 $((VALIDATORS - 1))); do
     if [[ -n "${PIDS[$i]:-}" ]] && kill -0 "${PIDS[$i]}" 2>/dev/null; then
       kill -TERM "${PIDS[$i]}" 2>/dev/null || true
@@ -74,6 +77,10 @@ fail() {
       tail -n 250 "$log" >&2 || true
     fi
   done
+  if [[ -f "$ROOT/state-sync.log" ]]; then
+    echo "----- $ROOT/state-sync.log -----" >&2
+    tail -n 250 "$ROOT/state-sync.log" >&2 || true
+  fi
   exit 1
 }
 
@@ -533,7 +540,7 @@ set_toml "statesync" "chunk_request_timeout" "10s" string "$SYNC_HOME/config/con
 set_toml "statesync" "chunk_fetchers" "4" int "$SYNC_HOME/config/config.toml"
 
 "$HJCD" start --home "$SYNC_HOME" --minimum-gas-prices 0uhjc --log_level info \
-  --grpc-web.enable=false --rpc.pprof_laddr "127.0.0.1:6090" >>"$ROOT/state-sync.log" 2>&1 &
+  --grpc-web.enable=false --rpc.pprof_laddr "127.0.0.1:6100" >>"$ROOT/state-sync.log" 2>&1 &
 SYNC_PID=$!
 sync_rpc="http://127.0.0.1:$SYNC_RPC_PORT"
 state_sync_passed=false
