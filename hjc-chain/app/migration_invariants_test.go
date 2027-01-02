@@ -12,8 +12,8 @@ import (
 
 func TestValidateHJCSupplyInvariant(t *testing.T) {
 	tests := []struct {
-		name string
-		supply sdkmath.Int
+		name    string
+		supply  sdkmath.Int
 		wantErr string
 	}{
 		{name: "zero", supply: sdkmath.ZeroInt()},
