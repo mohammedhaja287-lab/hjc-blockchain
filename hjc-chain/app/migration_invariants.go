@@ -88,6 +88,28 @@ func ValidateHJCSupplyInvariant(supply sdkmath.Int) error {
 	return nil
 }
 
+// validateHJCSourceModuleVersionMap rejects removed/unknown module entries and
+// source versions newer than this binary before the SDK migration runner executes.
+func validateHJCSourceModuleVersionMap(manager *module.Manager, fromVM module.VersionMap) error {
+	if manager == nil {
+		return fmt.Errorf("HJC module manager is required for source version validation")
+	}
+	if fromVM == nil {
+		return fmt.Errorf("HJC source module version map is required")
+	}
+	current := manager.GetVersionMap()
+	for name, sourceVersion := range fromVM {
+		currentVersion, ok := current[name]
+		if !ok {
+			return fmt.Errorf("unknown HJC source module version entry %q", name)
+		}
+		if sourceVersion > currentVersion {
+			return fmt.Errorf("HJC source module %q version %d is newer than this binary's version %d", name, sourceVersion, currentVersion)
+		}
+	}
+	return nil
+}
+
 // NewHJCGuardedModuleMigrationHandler runs the SDK migrations, verifies that
 // the resulting version map exactly matches the versions declared by this
 // binary's module manager, and then runs every required application invariant.
@@ -112,8 +134,8 @@ func NewHJCGuardedModuleMigrationHandler(
 				return nil, fmt.Errorf("HJC post-migration invariant %d is nil", i)
 			}
 		}
-		if fromVM == nil {
-			return nil, fmt.Errorf("HJC source module version map is required")
+		if err := validateHJCSourceModuleVersionMap(manager, fromVM); err != nil {
+			return nil, fmt.Errorf("HJC migration source version validation failed: %w", err)
 		}
 		if err := validateHJCModuleManager(manager); err != nil {
 			return nil, fmt.Errorf("HJC guarded migration module validation failed: %w", err)
