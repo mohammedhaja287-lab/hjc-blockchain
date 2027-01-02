@@ -1,6 +1,6 @@
 # Stage 4 private testnet verification runbook
 
-Status: **integration harness implemented; CI verification passed; final acceptance review pending**  
+Status: **COMPLETE — private testnet implementation and automated acceptance evidence passed**  
 Base commit: `c23e4d08fad8ba83dac84f1a80cd730581aed5bd`  
 Working branch: `stage4/four-validator-snapshot-verification`
 
@@ -51,6 +51,27 @@ The updated harness also adds a direct denomination-metadata query against the r
 8. Check `uhjc` precision (6 decimals), the 21,000,000 HJC cap (21,000,000,000,000 `uhjc`), balances, staking and unbonding state after recovery.
 9. Upload logs and machine-readable comparison results as CI artifacts.
 
+
+## Formal Stage 4 acceptance record (2027-01-02)
+
+Stage 4 is accepted as complete for the defined private-testnet implementation and automated verification scope.
+
+Direct branch verification:
+- Branch: `stage4/four-validator-snapshot-verification`
+- Verified head: `0a3fa883b1f9220b4bfd8dfb3f924e7d3943dd17`
+- GitHub Actions run [#524](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53298887696) completed successfully on this exact Stage 4 branch head.
+- All workflow steps passed, including formatting, dependency/IAVL recovery checks, validator genesis/startup/restart recovery, four-validator integration, evidence uploads, all-package tests, vet, and build.
+- The run uploaded `hjc-four-validator-evidence` and `hjc-smoke-test-evidence` artifacts. They were available with a stated 14-day retention window when inspected.
+- The same four-validator workflow was also independently exercised successfully in run [#574](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53327801703); this is supplementary evidence and does not replace the direct Stage 4 branch run.
+
+Acceptance decision:
+- Four independent validators, common genesis, connectivity, committed transaction/state agreement, snapshot/state-sync recovery into a clean fifth node, and recovery-state comparisons: **PASS** as asserted by the automated harness.
+- Single-validator genesis, transaction/staking smoke test, restart recovery, and continued block production: **PASS** as asserted by CI.
+- Formatting, package tests, static vetting, and build: **PASS** on the verified Stage 4 branch head.
+- Stage 4 private-testnet acceptance: **COMPLETE**.
+
+Scope boundary: this acceptance does not certify production validator-key custody, production peer admission, API exposure, TLS/authentication, firewall policy, public-network resilience, or launch readiness. Those remain outside Stage 4 acceptance and must be addressed by Stage 5 security review and Stage 6 launch readiness. Do not use real funds or expose validator keys based solely on this testnet result.
+
 ## Acceptance and safety rules
 
 - A check is PASS only when the workflow executes it and asserts the expected result.
@@ -58,4 +79,4 @@ The updated harness also adds a direct denomination-metadata query against the r
 - Keep the passing migration branch unchanged; all Stage 4 changes belong on this branch and a reviewable pull request.
 - Do not change the approved `cosmos` address prefix, `uhjc` denomination, six-decimal precision, or supply target.
 - Do not describe the private testnet as production-ready. Do not use real funds or expose validator keys.
-- Stage 4 remains incomplete until the remaining acceptance review above is resolved and the evidence is retained.
+- Stage 4 is complete for the private-testnet scope recorded above. Preserve CI evidence and keep production security/launch claims separate.
