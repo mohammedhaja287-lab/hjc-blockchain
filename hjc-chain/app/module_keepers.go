@@ -38,7 +38,7 @@ func (app *HJCApp) initializeHJCModuleKeepers(homePath string, skipUpgradeHeight
 	if app.Encoding.Codec == nil || app.Encoding.LegacyAmino == nil {
 		return fmt.Errorf("HJC encoding configuration is incomplete")
 	}
-	if app.StakingKeeper != nil || app.UpgradeKeeper != nil {
+	if app.StakingKeeper != nil || app.upgradeKeeper != nil {
 		return fmt.Errorf("HJC module keepers are already initialized")
 	}
 
@@ -119,7 +119,7 @@ func (app *HJCApp) initializeHJCModuleKeepers(homePath string, skipUpgradeHeight
 	if skipUpgradeHeights == nil {
 		skipUpgradeHeights = map[int64]bool{}
 	}
-	app.UpgradeKeeper = upgradekeeper.NewKeeper(
+	app.upgradeKeeper = upgradekeeper.NewKeeper(
 		skipUpgradeHeights,
 		runtime.NewKVStoreService(app.StoreKeys[upgradetypes.StoreKey]),
 		app.Encoding.Codec,
