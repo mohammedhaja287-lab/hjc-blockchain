@@ -47,7 +47,7 @@ func NewHJCGuardedModuleMigrationHandler(
 		if manager == nil {\n\t\t\treturn nil, fmt.Errorf("HJC module manager is required for migrations")\n\t\t}\n\t\tif len(invariants) == 0 {
 			return nil, fmt.Errorf("at least one HJC post-migration invariant is required")
 		}
-		if fromVM == nil {
+		for i, invariant := range invariants {\n\t\t\tif invariant == nil {\n\t\t\t\treturn nil, fmt.Errorf("HJC post-migration invariant %d is nil", i)\n\t\t\t}\n\t\t}\n\t\tif fromVM == nil {
 			return nil, fmt.Errorf("HJC source module version map is required")
 		}
 		toVM, err := migrate(ctx, plan, fromVM)
