@@ -36,6 +36,7 @@ func (app *HJCApp) InitializeHJCModuleManager(modules ...module.AppModule) error
 
 	basicManager := module.NewBasicManagerFromManager(manager, map[string]module.AppModuleBasic{
 		genutil.AppModuleBasic{}.Name(): genutil.NewAppModuleBasic(genutiltypes.DefaultMessageValidator),
+		minttypes.ModuleName:             HJCMintAppModuleBasic{},
 	})
 	basicManager.RegisterLegacyAminoCodec(app.Encoding.LegacyAmino)
 	basicManager.RegisterInterfaces(app.Encoding.InterfaceRegistry)
