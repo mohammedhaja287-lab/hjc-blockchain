@@ -16,6 +16,7 @@ on:
   pull_request:
     branches:
       - migration/cosmos-sdk-cometbft
+      - stage4/four-validator-snapshot-verification
     paths:
       - "hjc-chain/**"
       - "docs/STAGE4_PRIVATE_TESTNET_RUNBOOK.md"
@@ -42,10 +43,16 @@ jobs:
           printf "Files requiring gofmt:\n%s\n" "$files"
           if [[ -n "$files" ]]; then gofmt -d $files; fi
           test -z "$files"
+      - name: Require committed Go dependency checksums
+        run: |
+          set -euo pipefail
+          test -s go.sum
+          echo "PASS: committed go.sum is present"
       - name: Resolve Go dependencies and test IAVL recovery
         run: |
           set -euo pipefail
           go mod tidy
+          git diff --exit-code -- go.mod go.sum
           go test -count=1 -v ./app -run '^(TestGoLevelDBPreservesEmptyIAVLRootAfterReopen|TestGoLevelDBPreservesAllHJCModuleIAVLRootsAfterReopen)$'
       - name: Verify and retain resolved Go dependency checksums
         run: |
