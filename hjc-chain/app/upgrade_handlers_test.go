@@ -101,7 +101,6 @@ func TestNewHJCModuleMigrationHandlerRejectsMissingDependencies(t *testing.T) {
 	}
 }
 
-
 func TestHJCAppRegistersUpgradeHandlerWithRealSDKKeeper(t *testing.T) {
 	opts := viper.New()
 	opts.Set("home", t.TempDir())
