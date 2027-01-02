@@ -175,6 +175,36 @@ for i in 0 1 2 3; do
   jq -e --argjson expected "$expected" '([.balances[]? | select(.denom == "uhjc") | .amount | tonumber] | add // 0) == $expected' "$EVIDENCE/balances-$i.json" >/dev/null || fail "recipient balance did not increase by 1234 uhjc on node $i"
 done
 
+# Exercise staking and unbonding before snapshot recovery so the fifth node
+# must recover live delegation and unbonding state, not only bank balances.
+validator_operator_address="$("$HJCD" keys show validator --bech val -a --keyring-backend test --home "${HOMES[0]}")"
+delegate_output="$("$HJCD" tx staking delegate "$validator_operator_address" 1000uhjc --from validator --keyring-backend test --chain-id "$CHAIN_ID" --node "tcp://127.0.0.1:${RPC_PORTS[1]}" --home "${HOMES[1]}" --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
+test "$(jq -er '.code // 0' <<<"$delegate_output")" = "0" || fail "staking delegation broadcast failed"
+delegate_hash="$(jq -er '.txhash' <<<"$delegate_output")"
+for attempt in $(seq 1 90); do
+  if curl --fail --silent "http://127.0.0.1:${RPC_PORTS[0]}/tx?hash=0x$delegate_hash&prove=true" >"$EVIDENCE/delegation-tx.json"; then
+    [[ "$(jq -r '.result.tx_result.code // empty' "$EVIDENCE/delegation-tx.json")" == "0" ]] && break
+  fi
+  sleep 1
+done
+[[ "$(jq -r '.result.tx_result.code // empty' "$EVIDENCE/delegation-tx.json")" == "0" ]] || fail "staking delegation did not commit"
+unbond_output="$("$HJCD" tx staking unbond "$validator_operator_address" 400uhjc --from validator --keyring-backend test --chain-id "$CHAIN_ID" --node "tcp://127.0.0.1:${RPC_PORTS[1]}" --home "${HOMES[1]}" --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
+test "$(jq -er '.code // 0' <<<"$unbond_output")" = "0" || fail "staking unbonding broadcast failed"
+unbond_hash="$(jq -er '.txhash' <<<"$unbond_output")"
+for attempt in $(seq 1 90); do
+  if curl --fail --silent "http://127.0.0.1:${RPC_PORTS[0]}/tx?hash=0x$unbond_hash&prove=true" >"$EVIDENCE/unbonding-tx.json"; then
+    [[ "$(jq -r '.result.tx_result.code // empty' "$EVIDENCE/unbonding-tx.json")" == "0" ]] && break
+  fi
+  sleep 1
+done
+[[ "$(jq -r '.result.tx_result.code // empty' "$EVIDENCE/unbonding-tx.json")" == "0" ]] || fail "staking unbonding did not commit"
+staking_state_height="$(jq -er '.result.height' "$EVIDENCE/unbonding-tx.json")"
+"$HJCD" query staking delegation "${ADDRESSES[1]}" "$validator_operator_address" --height "$staking_state_height" --home "${HOMES[0]}" --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --output json >"$EVIDENCE/delegation-source.json"
+"$HJCD" query staking unbonding-delegations "${ADDRESSES[1]}" --height "$staking_state_height" --home "${HOMES[0]}" --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --output json >"$EVIDENCE/unbonding-source.json"
+jq -e '.delegation_response.balance.denom == "uhjc" and .delegation_response.balance.amount == "600"' "$EVIDENCE/delegation-source.json" >/dev/null || fail "expected 600 uhjc remaining delegated"
+jq -e 'any(.unbonding_responses[]?.entries[]?; .balance == "400")' "$EVIDENCE/unbonding-source.json" >/dev/null || fail "expected 400 uhjc unbonding entry"
+echo "PASS: 600 uhjc delegation and 400 uhjc unbonding committed before snapshot"
+
 # Wait for periodic SDK snapshots, then state-sync a clean fifth home.
 # Only genesis/configuration is copied; no source database is copied.
 source_target_height=0
@@ -272,6 +302,16 @@ diff -u <(jq -S . "$EVIDENCE/recovery-balances-source.json") <(jq -S . "$EVIDENC
 diff -u <(jq -S . "$EVIDENCE/recovery-supply-source.json") <(jq -S . "$EVIDENCE/recovery-supply-fifth.json") || fail "restored total supply differs from source"
 diff -u <(jq -S . "$EVIDENCE/recovery-validators-source.json") <(jq -S . "$EVIDENCE/recovery-validators-fifth.json") || fail "restored validator state differs from source"
 
+"$HJCD" query staking delegation "${ADDRESSES[1]}" "$validator_operator_address" --height "$common_recovery_height" --home "$fifth_home" --node "tcp://127.0.0.1:$fifth_rpc" --output json >"$EVIDENCE/recovery-delegation-fifth.json"
+"$HJCD" query staking unbonding-delegations "${ADDRESSES[1]}" --height "$common_recovery_height" --home "$fifth_home" --node "tcp://127.0.0.1:$fifth_rpc" --output json >"$EVIDENCE/recovery-unbonding-fifth.json"
+"$HJCD" query staking delegation "${ADDRESSES[1]}" "$validator_operator_address" --height "$common_recovery_height" --home "${HOMES[0]}" --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --output json >"$EVIDENCE/recovery-delegation-source.json"
+"$HJCD" query staking unbonding-delegations "${ADDRESSES[1]}" --height "$common_recovery_height" --home "${HOMES[0]}" --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --output json >"$EVIDENCE/recovery-unbonding-source.json"
+diff -u <(jq -S . "$EVIDENCE/recovery-delegation-source.json") <(jq -S . "$EVIDENCE/recovery-delegation-fifth.json") || fail "restored delegation differs from source"
+diff -u <(jq -S . "$EVIDENCE/recovery-unbonding-source.json") <(jq -S . "$EVIDENCE/recovery-unbonding-fifth.json") || fail "restored unbonding state differs from source"
+jq -e '.delegation_response.balance.denom == "uhjc" and .delegation_response.balance.amount == "600"' "$EVIDENCE/recovery-delegation-fifth.json" >/dev/null || fail "recovered delegation amount is not 600 uhjc"
+jq -e 'any(.unbonding_responses[]?.entries[]?; .balance == "400")' "$EVIDENCE/recovery-unbonding-fifth.json" >/dev/null || fail "recovered 400 uhjc unbonding entry missing"
+
+
 cat >"$EVIDENCE/result.txt" <<EOF
 PASS: four independent validator homes and unique validator/P2P keys
 PASS: one shared genesis containing four gentxs
@@ -282,5 +322,6 @@ PASS: transfer $txhash committed and queried successfully on all four nodes
 PASS: CometBFT state-sync restored a clean fifth node from a peer snapshot and caught up to the source network
 PASS: restored block IDs and AppHashes match all four source validators at height $common_recovery_height
 PASS: restored recipient balances, total supply and validator state match the source at height $common_recovery_height
+PASS: restored 600 uhjc delegation and 400 uhjc unbonding state match the source
 EOF
 cat "$EVIDENCE/result.txt"
