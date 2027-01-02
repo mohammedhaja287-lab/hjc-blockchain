@@ -76,3 +76,24 @@ func (app *HJCApp) RegisterHJCUpgradeHandler(name string, handler upgradetypes.U
 	}
 	return RegisterHJCUpgradeHandler(app.UpgradeKeeper, name, handler)
 }
+
+ // RegisterGuardedHJCUpgradeHandler registers a release-specific SDK migration
+ // handler that always checks the live uhjc supply through this app's BankKeeper.
+ // The caller must provide the exact approved on-chain plan name; this method
+ // deliberately does not invent or schedule an upgrade plan.
+func (app *HJCApp) RegisterGuardedHJCUpgradeHandler(
+	name string,
+	additionalInvariants ...HJCPostMigrationInvariant,
+) error {
+	if app == nil || app.UpgradeKeeper == nil {
+		return fmt.Errorf("HJC UpgradeKeeper must be initialized before registering upgrade handlers")
+	}
+	if app.ModuleManager == nil || app.Configurator == nil {
+		return fmt.Errorf("HJC module manager and configurator must be initialized before registering guarded migrations")
+	}
+	invariants := make([]HJCPostMigrationInvariant, 0, len(additionalInvariants)+1)
+	invariants = append(invariants, NewHJCBankSupplyInvariant(app.BankKeeper))
+	invariants = append(invariants, additionalInvariants...)
+	handler := NewHJCGuardedModuleMigrationHandler(app.ModuleManager, app.Configurator, invariants...)
+	return RegisterHJCUpgradeHandler(app.UpgradeKeeper, name, handler)
+}
