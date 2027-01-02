@@ -1,18 +1,22 @@
 name: HJC Go verification
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - migration/cosmos-sdk-cometbft
       - stage-3-hjc-native-coin
+      - stage4/four-validator-snapshot-verification
     paths:
       - "hjc-chain/**"
+      - "docs/STAGE4_PRIVATE_TESTNET_RUNBOOK.md"
       - ".github/workflows/hjc-app-tests.yml"
   pull_request:
     branches:
       - migration/cosmos-sdk-cometbft
     paths:
       - "hjc-chain/**"
+      - "docs/STAGE4_PRIVATE_TESTNET_RUNBOOK.md"
       - ".github/workflows/hjc-app-tests.yml"
 
 jobs:
