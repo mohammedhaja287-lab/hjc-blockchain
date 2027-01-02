@@ -169,12 +169,18 @@ func TestHJCAppRegistersGuardedHandlerWithLiveBankKeeper(t *testing.T) {
 
 func TestHJCUpgradeKeeperExecutesGuardedMigrationAgainstLiveBankSupply(t *testing.T) {
 	tests := []struct {
-		name    string
-		supply  int64
-		wantErr bool
+		name            string
+		supply          int64
+		stakingDenom    string
+		mintDenom       string
+		invalidMintMax  bool
+		wantErrContains string
 	}{
 		{name: "exact maximum supply", supply: MaxSupplyBaseUnits},
-		{name: "over maximum supply", supply: MaxSupplyBaseUnits + 1, wantErr: true},
+		{name: "over maximum supply", supply: MaxSupplyBaseUnits + 1, wantErrContains: "exceeds maximum"},
+		{name: "wrong staking denomination", supply: 1000, stakingDenom: "uatom", wantErrContains: "staking bond denomination after migration"},
+		{name: "wrong mint denomination", supply: 1000, mintDenom: "uatom", wantErrContains: "mint denomination after migration"},
+		{name: "unbounded mint maximum", supply: 1000, invalidMintMax: true, wantErrContains: "mint maximum supply after migration"},
 	}
 
 	for _, tt := range tests {
@@ -203,13 +209,22 @@ func TestHJCUpgradeKeeperExecutesGuardedMigrationAgainstLiveBankSupply(t *testin
 			})
 
 			stakingParams := stakingtypes.DefaultParams()
-			stakingParams.BondDenom = BaseDenom
+			stakingParams.BondDenom = tt.stakingDenom
+			if stakingParams.BondDenom == "" {
+				stakingParams.BondDenom = BaseDenom
+			}
 			if err := hjc.StakingKeeper.SetParams(ctx, stakingParams); err != nil {
 				t.Fatalf("set HJC staking params: %v", err)
 			}
 			mintParams := minttypes.DefaultParams()
-			mintParams.MintDenom = BaseDenom
+			mintParams.MintDenom = tt.mintDenom
+			if mintParams.MintDenom == "" {
+				mintParams.MintDenom = BaseDenom
+			}
 			mintParams.MaxSupply = sdkmath.NewInt(MaxSupplyBaseUnits)
+			if tt.invalidMintMax {
+				mintParams.MaxSupply = sdkmath.ZeroInt()
+			}
 			if err := hjc.MintKeeper.Params.Set(ctx, mintParams); err != nil {
 				t.Fatalf("set HJC mint params: %v", err)
 			}
@@ -228,9 +243,9 @@ func TestHJCUpgradeKeeperExecutesGuardedMigrationAgainstLiveBankSupply(t *testin
 				Name:   planName,
 				Height: 1,
 			})
-			if tt.wantErr {
-				if err == nil || !strings.Contains(err.Error(), "exceeds maximum") {
-					t.Fatalf("expected live over-cap supply to abort migration, got %v", err)
+			if tt.wantErrContains != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErrContains) {
+					t.Fatalf("expected migration to fail with %q, got %v", tt.wantErrContains, err)
 				}
 				return
 			}
