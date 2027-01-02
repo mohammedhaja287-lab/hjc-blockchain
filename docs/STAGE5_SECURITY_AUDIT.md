@@ -151,3 +151,23 @@ This test does **not** prove rejection of a forged signature on an otherwise
 well-formed SDK transaction, nor signer mismatch, sequence replay, insufficient
 fees, feegrant policy, signature gas exhaustion, or CheckTx/FinalizeBlock
 replay behavior. Those remain **REVIEW / NOT VERIFIED**.
+
+
+## Current branch checkpoint (2027-01-02)
+
+Latest code/test commit: `305497dc9fdeb61cb018090dcd487b3964b400e0`.
+
+- The app integration test continues to assert that the constructed HJC BaseApp has a non-nil SDK ante handler.
+- The negative-path regression test now invokes the Cosmos SDK `SetPubKeyDecorator` directly and verifies that a transaction implementing the basic SDK transaction interfaces, but not the SDK signature-verifiable interface, is rejected before the next decorator is called. This is a narrow SDK decorator test; it is **not** a forged-signature, signer-mismatch, replay, fee, feegrant, or full transaction-pipeline adversarial test.
+- `README.md` and `docs/PROJECT_PLAN.md` now reflect Stage 4 complete, Stage 5 in progress, and Stage 6 not started.
+- `docs/STAGE5_OPERATOR_SECURITY_CHECKLIST.md` records the deployment evidence required to close validator custody, network/API exposure, transaction authorization, and production recovery findings.
+- The earlier formatting failure was corrected. The protobuf direct dependency and `go.mod` tidy ordering were also corrected after CI exposed them.
+
+CI evidence:
+- Run #597 (commit `65b05d6f49f3fcd9208e4b9e4c59f692f950c6d4`) has passed formatting, dependency reproducibility/checksum verification, IAVL recovery, validator genesis/startup/restart recovery, four-validator integration, evidence uploads, and all-package tests. Race tests were still running when this checkpoint was written; vet and build were pending.
+- Run #599 (latest test commit `305497dc9fdeb61cb018090dcd487b3964b400e0`) passed setup and formatting and was still running its dependency/IAVL step when checked. Do not mark the latest branch head fully CI-verified until this run completes.
+- Earlier runs #590/#591 failed at formatting; #594 and #596 exposed dependency-manifest tidy issues. These were investigated and corrected rather than counted as passing.
+
+No production deployment configuration files (`app.toml`, `config.toml`, deployment manifests, or firewall policy) are present in the Stage 5 branch tree. Therefore production validator-key custody, deployed listener exposure, TLS/authentication, peer admission, and production backup/restore remain **REVIEW / NOT VERIFIED**. The repository cannot provide evidence for an operator environment it does not contain.
+
+**Current disposition:** Stage 5 remains **IN PROGRESS — code remediation and automated test coverage have advanced, but SDK adversarial transaction cases, production deployment evidence, and independent security acceptance remain open.** Keep PR #4 draft and unmerged. Do not claim production readiness.
