@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	sdkmath "cosmossdk.io/math"
+	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 )
@@ -49,5 +50,60 @@ func TestNewHJCGuardedModuleMigrationHandlerRejectsNilInvariant(t *testing.T) {
 	_, err := handler(context.Background(), upgradetypes.Plan{}, module.VersionMap{"auth": 1})
 	if err == nil || !strings.Contains(err.Error(), "post-migration invariant") {
 		t.Fatalf("expected nil invariant error, got %v", err)
+	}
+}
+
+type testHJCBankSupplyReader struct {
+	coin       sdk.Coin
+	lastDenom  string
+	readCount  int
+}
+
+func (r *testHJCBankSupplyReader) GetSupply(_ context.Context, denom string) sdk.Coin {
+	r.lastDenom = denom
+	r.readCount++
+	return r.coin
+}
+
+func TestNewHJCBankSupplyInvariantReadsLiveBaseDenom(t *testing.T) {
+	reader := &testHJCBankSupplyReader{
+		coin: sdk.NewCoin(BaseDenom, sdkmath.NewInt(MaxSupplyBaseUnits)),
+	}
+	invariant := NewHJCBankSupplyInvariant(reader)
+	if err := invariant(context.Background(), module.VersionMap{}); err != nil {
+		t.Fatalf("exact-cap live bank supply should pass: %v", err)
+	}
+	if reader.lastDenom != BaseDenom {
+		t.Fatalf("bank keeper queried denom %q; expected %q", reader.lastDenom, BaseDenom)
+	}
+	if reader.readCount != 1 {
+		t.Fatalf("expected exactly one live bank supply read, got %d", reader.readCount)
+	}
+}
+
+func TestNewHJCBankSupplyInvariantRejectsOverCapLiveSupply(t *testing.T) {
+	reader := &testHJCBankSupplyReader{
+		coin: sdk.NewCoin(BaseDenom, sdkmath.NewInt(MaxSupplyBaseUnits+1)),
+	}
+	err := NewHJCBankSupplyInvariant(reader)(context.Background(), module.VersionMap{})
+	if err == nil || !strings.Contains(err.Error(), "exceeds maximum") {
+		t.Fatalf("expected live over-cap supply to fail, got %v", err)
+	}
+}
+
+func TestNewHJCBankSupplyInvariantRejectsUnexpectedDenom(t *testing.T) {
+	reader := &testHJCBankSupplyReader{
+		coin: sdk.NewCoin("other", sdkmath.NewInt(1)),
+	}
+	err := NewHJCBankSupplyInvariant(reader)(context.Background(), module.VersionMap{})
+	if err == nil || !strings.Contains(err.Error(), "expected") {
+		t.Fatalf("expected unexpected bank supply denom to fail, got %v", err)
+	}
+}
+
+func TestNewHJCBankSupplyInvariantRejectsMissingKeeper(t *testing.T) {
+	err := NewHJCBankSupplyInvariant(nil)(context.Background(), module.VersionMap{})
+	if err == nil || !strings.Contains(err.Error(), "bank keeper is required") {
+		t.Fatalf("expected missing bank keeper error, got %v", err)
 	}
 }
