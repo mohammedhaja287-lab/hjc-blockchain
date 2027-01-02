@@ -78,8 +78,12 @@ fail() {
     fi
   done
   if [[ -f "$ROOT/state-sync.log" ]]; then
-    echo "----- $ROOT/state-sync.log -----" >&2
-    tail -n 250 "$ROOT/state-sync.log" >&2 || true
+    echo "----- state-sync observer startup (first 180 lines) -----" >&2
+    head -n 180 "$ROOT/state-sync.log" >&2 || true
+    echo "----- state-sync observer diagnostic events -----" >&2
+    grep -Ei "state.?sync|snapshot|light client|trusted|discover|chunk|catching|block sync|peer|error|failed" "$ROOT/state-sync.log" | tail -n 180 >&2 || true
+    echo "----- state-sync observer final status -----" >&2
+    curl --fail --silent "http://127.0.0.1:26697/status" | jq '.result.sync_info' >&2 || true
   fi
   exit 1
 }
@@ -539,7 +543,7 @@ set_toml "statesync" "discovery_time" "10s" string "$SYNC_HOME/config/config.tom
 set_toml "statesync" "chunk_request_timeout" "10s" string "$SYNC_HOME/config/config.toml"
 set_toml "statesync" "chunk_fetchers" "4" int "$SYNC_HOME/config/config.toml"
 
-"$HJCD" start --home "$SYNC_HOME" --minimum-gas-prices 0uhjc --log_level info \
+"$HJCD" start --home "$SYNC_HOME" --minimum-gas-prices 0uhjc --log_level debug \
   --grpc-web.enable=false --rpc.pprof_laddr "127.0.0.1:6100" >>"$ROOT/state-sync.log" 2>&1 &
 SYNC_PID=$!
 sync_rpc="http://127.0.0.1:$SYNC_RPC_PORT"
