@@ -7,8 +7,8 @@ import (
 
 	"cosmossdk.io/log/v2"
 	sdkmath "cosmossdk.io/math"
-	dbm "github.com/cosmos/cosmos-db"
 	abci "github.com/cometbft/cometbft/abci/types"
+	dbm "github.com/cosmos/cosmos-db"
 	"github.com/cosmos/cosmos-sdk/client/tx"
 	"github.com/cosmos/cosmos-sdk/crypto/keys/secp256k1"
 	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
@@ -53,7 +53,7 @@ func newHJCLifecycleGenesis(t *testing.T, app *HJCApp, sender, recipient sdk.Acc
 	bankGenesis := banktypes.DefaultGenesisState()
 	bankGenesis.Balances = []banktypes.Balance{{
 		Address: sender.String(),
-		Coins: sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, lifecycleTestFunds)),
+		Coins:   sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, lifecycleTestFunds)),
 	}}
 	bankGenesis.Supply = sdk.NewCoins(sdk.NewInt64Coin(BaseDenom, lifecycleTestFunds))
 	raw, err = app.Encoding.Codec.MarshalJSON(bankGenesis)
@@ -108,19 +108,19 @@ func buildHJCLifecycleSignedSend(
 
 	mode := signing.SignMode_SIGN_MODE_DIRECT
 	placeholder := signing.SignatureV2{
-		PubKey: priv.PubKey(),
-		Data: &signing.SingleSignatureData{SignMode: mode},
+		PubKey:   priv.PubKey(),
+		Data:     &signing.SingleSignatureData{SignMode: mode},
 		Sequence: sequence,
 	}
 	if err := builder.SetSignatures(placeholder); err != nil {
 		t.Fatalf("set lifecycle signer placeholder: %v", err)
 	}
 	signerData := authsigning.SignerData{
-		Address: sender.String(),
-		ChainID: lifecycleTestChainID,
+		Address:       sender.String(),
+		ChainID:       lifecycleTestChainID,
 		AccountNumber: 0,
-		Sequence: sequence,
-		PubKey: priv.PubKey(),
+		Sequence:      sequence,
+		PubKey:        priv.PubKey(),
 	}
 	sig, err := tx.SignWithPrivKey(
 		sdk.Context{}.WithChainID(lifecycleTestChainID),
@@ -177,10 +177,10 @@ func lifecycleSequence(app *HJCApp, address sdk.AccAddress) uint64 {
 func finalizeHJCLifecycleBlock(t *testing.T, app *HJCApp, height int64, txs ...[]byte) *abci.ResponseFinalizeBlock {
 	t.Helper()
 	response, err := app.FinalizeBlock(&abci.RequestFinalizeBlock{
-		Height: height,
-		Time: time.Now().UTC(),
+		Height:  height,
+		Time:    time.Now().UTC(),
 		ChainId: lifecycleTestChainID,
-		Txs: txs,
+		Txs:     txs,
 	})
 	if err != nil {
 		t.Fatalf("FinalizeBlock at height %d: %v", height, err)
@@ -203,8 +203,8 @@ func TestHJCBaseAppSignedTransactionCommitRestartAndReplayProtection(t *testing.
 	appState := newHJCLifecycleGenesis(t, app, sender, recipient, priv.PubKey())
 
 	if _, err := app.InitChain(&abci.RequestInitChain{
-		Time: time.Now().UTC(),
-		ChainId: lifecycleTestChainID,
+		Time:          time.Now().UTC(),
+		ChainId:       lifecycleTestChainID,
 		InitialHeight: 1,
 		AppStateBytes: appState,
 	}); err != nil {
