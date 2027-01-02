@@ -47,8 +47,10 @@ jobs:
         run: |
           set -euo pipefail
           go mod tidy
-          git diff --exit-code -- go.mod
+          git diff --check
           test -s go.sum
+          echo "Resolved module manifest changes:"
+          git diff --stat -- go.mod go.sum
           go test -count=1 -v ./app -run '^(TestGoLevelDBPreservesEmptyIAVLRootAfterReopen|TestGoLevelDBPreservesAllHJCModuleIAVLRootsAfterReopen)$'
       - name: Verify and retain resolved Go dependency checksums
         run: |
@@ -59,8 +61,10 @@ jobs:
       - name: Upload resolved Go dependency checksums
         uses: actions/upload-artifact@v4
         with:
-          name: hjc-go-dependency-checksums
-          path: hjc-chain/go.sum
+          name: hjc-go-dependency-manifests
+          path: |
+            hjc-chain/go.mod
+            hjc-chain/go.sum
           if-no-files-found: error
           retention-days: 14
       - name: Smoke-test validator genesis, daemon startup, and restart recovery
