@@ -215,7 +215,7 @@ for i in 0 1 2 3; do
 done
 sed -i -E "s#^persistent_peers = \".*\"#persistent_peers = \"$fifth_peers\"#" "$fifth_cfg"
 sed -i -E "/^\\[statesync\\]/,/^\\[/{s/^enable = false$/enable = true/;s#^rpc_servers = \".*\"#rpc_servers = \"$rpc_servers\"#;s/^trust_height = .*/trust_height = $trust_height/;s/^trust_hash = \".*\"/trust_hash = \"$trust_hash\"/}" "$fifth_cfg"
-grep -F -A8 '[statesync]' "$fifth_cfg" >"$EVIDENCE/fifth-state-sync-config.txt"
+grep -F -A30 '[statesync]' "$fifth_cfg" >"$EVIDENCE/fifth-state-sync-config.txt"
 grep -q '^enable = true$' "$EVIDENCE/fifth-state-sync-config.txt" || fail "state sync not enabled on fifth node"
 grep -q "trust_height = $trust_height" "$EVIDENCE/fifth-state-sync-config.txt" || fail "fifth node trust height not configured"
 grep -Fq "trust_hash = \"$trust_hash\"" "$EVIDENCE/fifth-state-sync-config.txt" || fail "fifth node trust hash not configured"
