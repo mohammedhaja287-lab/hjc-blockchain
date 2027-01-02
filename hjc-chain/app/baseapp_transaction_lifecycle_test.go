@@ -202,6 +202,12 @@ func TestHJCBaseAppSignedTransactionCommitRestartAndReplayProtection(t *testing.
 	recipient := sdk.AccAddress(make([]byte, 20))
 	appState := newHJCLifecycleGenesis(t, app, sender, recipient, priv.PubKey())
 
+	// Initialize the mounted multistore before InitChain. BaseApp's store
+	// loader establishes the cache multistore used by module InitGenesis.
+	if err := app.LoadLatestVersion(); err != nil {
+		t.Fatalf("load empty HJC multistore before genesis initialization: %v", err)
+	}
+
 	if _, err := app.InitChain(&abci.RequestInitChain{
 		Time:          time.Now().UTC(),
 		ChainId:       lifecycleTestChainID,
