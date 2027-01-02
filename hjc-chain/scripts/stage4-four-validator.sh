@@ -175,6 +175,113 @@ for i in 0 1 2 3; do
   jq -e --argjson expected "$expected" '([.balances[]? | select(.denom == "uhjc") | .amount | tonumber] | add // 0) == $expected' "$EVIDENCE/balances-$i.json" >/dev/null || fail "recipient balance did not increase by 1234 uhjc on node $i"
 done
 
+# Wait for periodic SDK snapshots, then state-sync a clean fifth home.
+# Only genesis/configuration is copied; no source database is copied.
+source_target_height=0
+for attempt in $(seq 1 240); do
+  if curl --fail --silent "http://127.0.0.1:${RPC_PORTS[0]}/status" >"$EVIDENCE/source-status-for-snapshot.json"; then
+    source_target_height="$(jq -r '.result.sync_info.latest_block_height // "0"' "$EVIDENCE/source-status-for-snapshot.json")"
+    if [[ "$source_target_height" =~ ^[0-9]+$ ]] && (( source_target_height >= 15 )); then break; fi
+  fi
+  sleep 1
+done
+(( source_target_height >= 15 )) || fail "source network did not reach height 15 for snapshot generation"
+
+trust_height=5
+curl --fail --silent "http://127.0.0.1:${RPC_PORTS[0]}/block?height=$trust_height" >"$EVIDENCE/trust-block.json" || fail "cannot fetch state-sync trust block"
+trust_hash="$(jq -er '.result.block_id.hash' "$EVIDENCE/trust-block.json")"
+[[ "$trust_hash" =~ ^[A-Fa-f0-9]{64}$ ]] || fail "invalid state-sync trust hash"
+rpc_servers="http://127.0.0.1:${RPC_PORTS[0]},http://127.0.0.1:${RPC_PORTS[1]}"
+
+fifth_home="$WORK_ROOT/node-4"
+fifth_rpc=$((BASE_PORT + 40))
+fifth_p2p=$((BASE_PORT + 41))
+fifth_pprof=$((BASE_PORT + 42))
+"$HJCD" init "hjc-stage4-state-sync-recovery" --chain-id "$CHAIN_ID" --home "$fifth_home" >"$WORK_ROOT/init-fifth.log" 2>&1
+cp "${HOMES[0]}/config/genesis.json" "$fifth_home/config/genesis.json"
+fifth_node_id="$("$HJCD" comet show-node-id --home "$fifth_home")"
+[[ -n "$fifth_node_id" ]] || fail "fifth node ID missing"
+for i in 0 1 2 3; do
+  [[ "$fifth_node_id" != "${NODE_IDS[$i]}" ]] || fail "fifth node reused a source P2P identity"
+done
+fifth_cfg="$fifth_home/config/config.toml"
+sed -i -E "s#^laddr = \\"tcp://127.0.0.1:26657\\"#laddr = \\"tcp://127.0.0.1:$fifth_rpc\\"#" "$fifth_cfg"
+sed -i -E "s#^laddr = \\"tcp://0.0.0.0:26656\\"#laddr = \\"tcp://0.0.0.0:$fifth_p2p\\"#" "$fifth_cfg"
+sed -i -E 's/^allow_duplicate_ip = false/allow_duplicate_ip = true/' "$fifth_cfg"
+fifth_peers=""
+for i in 0 1 2 3; do
+  peer="${NODE_IDS[$i]}@127.0.0.1:${P2P_PORTS[$i]}"
+  fifth_peers="${fifth_peers:+$fifth_peers,}$peer"
+done
+sed -i -E "s#^persistent_peers = \\".*\\"#persistent_peers = \\"$fifth_peers\\"#" "$fifth_cfg"
+sed -i -E "/^\\[statesync\\]/,/^\\[/{s/^enable = false$/enable = true/;s#^rpc_servers = \\".*\\"#rpc_servers = \\"$rpc_servers\\"#;s/^trust_height = .*/trust_height = $trust_height/;s/^trust_hash = \\".*\\"/trust_hash = \\"$trust_hash\\"/}" "$fifth_cfg"
+grep -A8 '^\\[statesync\\]' "$fifth_cfg" >"$EVIDENCE/fifth-state-sync-config.txt"
+grep -q '^enable = true
+PASS: four independent validator homes and unique validator/P2P keys
+PASS: one shared genesis containing four gentxs
+PASS: four nodes started with unique RPC/P2P ports and explicit persistent peers
+PASS: all nodes report chain ID $CHAIN_ID and common block height $common_height
+PASS: block IDs and AppHashes match at height $common_height
+PASS: transfer $txhash committed and queried successfully on all four nodes
+NOT VERIFIED: actual CometBFT snapshot creation and clean fifth-node state-sync recovery
+EOF
+cat "$EVIDENCE/result.txt"
+ "$EVIDENCE/fifth-state-sync-config.txt" || fail "state sync not enabled on fifth node"
+grep -q "trust_height = $trust_height" "$EVIDENCE/fifth-state-sync-config.txt" || fail "fifth node trust height not configured"
+grep -q "trust_hash = \\"$trust_hash\\"" "$EVIDENCE/fifth-state-sync-config.txt" || fail "fifth node trust hash not configured"
+
+"$HJCD" start --home "$fifth_home" --minimum-gas-prices 0uhjc --rpc.pprof_laddr "127.0.0.1:$fifth_pprof" --state-sync.snapshot-interval 0 --state-sync.snapshot-keep-recent 2 >"$EVIDENCE/node-4-state-sync.log" 2>&1 &
+fifth_pid=$!
+PIDS+=( "$fifth_pid" )
+
+# State sync must restore from a peer snapshot and catch up to the source.
+fifth_height=0
+for attempt in $(seq 1 300); do
+  if ! kill -0 "$fifth_pid" 2>/dev/null; then
+    cat "$EVIDENCE/node-4-state-sync.log" >&2
+    fail "fifth node exited during state-sync recovery"
+  fi
+  if curl --fail --silent "http://127.0.0.1:$fifth_rpc/status" >"$EVIDENCE/status-4.json"; then
+    fifth_height="$(jq -r '.result.sync_info.latest_block_height // "0"' "$EVIDENCE/status-4.json")"
+    if [[ "$fifth_height" =~ ^[0-9]+$ ]] && (( fifth_height >= source_target_height )); then break; fi
+  fi
+  sleep 1
+done
+(( fifth_height >= source_target_height )) || {
+  cat "$EVIDENCE/node-4-state-sync.log" >&2
+  fail "fifth node did not state-sync and catch up to source height $source_target_height (height=$fifth_height)"
+}
+jq -e --arg chain "$CHAIN_ID" '.result.node_info.network == $chain' "$EVIDENCE/status-4.json" >/dev/null || fail "fifth node has wrong chain ID"
+
+# Compare restored block identity, AppHash, balances, supply and validator set.
+common_recovery_height="$fifth_height"
+for i in 0 1 2 3; do
+  curl --fail --silent "http://127.0.0.1:${RPC_PORTS[$i]}/status" >"$EVIDENCE/recovery-source-status-$i.json" || fail "source node $i unavailable during recovery comparison"
+  h="$(jq -er '.result.sync_info.latest_block_height' "$EVIDENCE/recovery-source-status-$i.json")"
+  if (( h < common_recovery_height )); then common_recovery_height="$h"; fi
+done
+(( common_recovery_height >= 15 )) || fail "recovery comparison height is below snapshot test target"
+for i in 0 1 2 3; do
+  curl --fail --silent "http://127.0.0.1:${RPC_PORTS[$i]}/block?height=$common_recovery_height" >"$EVIDENCE/recovery-block-source-$i.json" || fail "source node $i missing recovery comparison block"
+  jq -r '.result.block_id.hash' "$EVIDENCE/recovery-block-source-$i.json" >>"$EVIDENCE/recovery-block-ids.txt"
+  jq -r '.result.block.header.app_hash' "$EVIDENCE/recovery-block-source-$i.json" >>"$EVIDENCE/recovery-app-hashes.txt"
+done
+curl --fail --silent "http://127.0.0.1:$fifth_rpc/block?height=$common_recovery_height" >"$EVIDENCE/recovery-block-fifth.json" || fail "fifth node missing common recovery block"
+jq -r '.result.block_id.hash' "$EVIDENCE/recovery-block-fifth.json" >>"$EVIDENCE/recovery-block-ids.txt"
+jq -r '.result.block.header.app_hash' "$EVIDENCE/recovery-block-fifth.json" >>"$EVIDENCE/recovery-app-hashes.txt"
+[[ "$(sort -u "$EVIDENCE/recovery-block-ids.txt" | wc -l)" -eq 1 ]] || fail "restored node block ID differs at height $common_recovery_height"
+[[ "$(sort -u "$EVIDENCE/recovery-app-hashes.txt" | wc -l)" -eq 1 ]] || fail "restored node AppHash differs at height $common_recovery_height"
+
+"$HJCD" query bank balances "${ADDRESSES[1]}" --height "$common_recovery_height" --home "$fifth_home" --node "tcp://127.0.0.1:$fifth_rpc" --output json >"$EVIDENCE/recovery-balances-fifth.json"
+"$HJCD" query bank total-supply-of uhjc --height "$common_recovery_height" --home "$fifth_home" --node "tcp://127.0.0.1:$fifth_rpc" --output json >"$EVIDENCE/recovery-supply-fifth.json"
+"$HJCD" query staking validators --height "$common_recovery_height" --home "$fifth_home" --node "tcp://127.0.0.1:$fifth_rpc" --output json >"$EVIDENCE/recovery-validators-fifth.json"
+"$HJCD" query bank balances "${ADDRESSES[1]}" --height "$common_recovery_height" --home "${HOMES[0]}" --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --output json >"$EVIDENCE/recovery-balances-source.json"
+"$HJCD" query bank total-supply-of uhjc --height "$common_recovery_height" --home "${HOMES[0]}" --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --output json >"$EVIDENCE/recovery-supply-source.json"
+"$HJCD" query staking validators --height "$common_recovery_height" --home "${HOMES[0]}" --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --output json >"$EVIDENCE/recovery-validators-source.json"
+diff -u <(jq -S . "$EVIDENCE/recovery-balances-source.json") <(jq -S . "$EVIDENCE/recovery-balances-fifth.json") || fail "restored recipient balances differ from source"
+diff -u <(jq -S . "$EVIDENCE/recovery-supply-source.json") <(jq -S . "$EVIDENCE/recovery-supply-fifth.json") || fail "restored total supply differs from source"
+diff -u <(jq -S . "$EVIDENCE/recovery-validators-source.json") <(jq -S . "$EVIDENCE/recovery-validators-fifth.json") || fail "restored validator state differs from source"
+
 cat >"$EVIDENCE/result.txt" <<EOF
 PASS: four independent validator homes and unique validator/P2P keys
 PASS: one shared genesis containing four gentxs
