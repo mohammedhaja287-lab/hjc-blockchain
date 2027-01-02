@@ -39,7 +39,7 @@ as its native cryptocurrency.
 - Stage 1 — Research and architecture: complete.
 - Stage 2 — Build blockchain application: complete and CI-verified.
 - Stage 3 — Implement HJC native coin: code milestone complete and CI-verified on `stage-3-hjc-native-coin`; PR #1 remains open, draft, and unmerged.
-- Stage 4 — Private testnet: in progress on `stage-4-private-testnet`. The first deliverable is a reproducible four-validator local testnet and dedicated CI verification.
+- Stage 4 — Private testnet: in progress on `stage-4-private-testnet`. The four-validator local testnet milestone passed CI run [53229895051](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53229895051); peer discovery, backup/restore, state-sync, longer load tests, and operational hardening remain.
 - Stage 5 — Security audits: pending.
 - Stage 6 — Public launch review: pending.
 
