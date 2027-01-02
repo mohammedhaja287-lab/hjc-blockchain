@@ -65,8 +65,8 @@ func NewHJCGuardedModuleMigrationHandler(
 ) upgradetypes.UpgradeHandler {
 	migrate := NewHJCModuleMigrationHandler(manager, configurator)
 	return func(ctx context.Context, plan upgradetypes.Plan, fromVM module.VersionMap) (module.VersionMap, error) {
-		if err := validateHJCModuleManager(manager); err != nil {
-			return nil, fmt.Errorf("HJC guarded migration module validation failed: %w", err)
+		if manager == nil {
+			return nil, fmt.Errorf("HJC module manager is required for migrations")
 		}
 		if len(invariants) == 0 {
 			return nil, fmt.Errorf("at least one HJC post-migration invariant is required")
@@ -78,6 +78,9 @@ func NewHJCGuardedModuleMigrationHandler(
 		}
 		if fromVM == nil {
 			return nil, fmt.Errorf("HJC source module version map is required")
+		}
+		if err := validateHJCModuleManager(manager); err != nil {
+			return nil, fmt.Errorf("HJC guarded migration module validation failed: %w", err)
 		}
 		toVM, err := migrate(ctx, plan, fromVM)
 		if err != nil {
