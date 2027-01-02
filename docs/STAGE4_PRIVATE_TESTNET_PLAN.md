@@ -109,12 +109,12 @@ This verifies the first local multi-validator testnet milestone. It does **not**
 
 ## 8. Remaining Stage 4 Work
 
-1. Add seed-node discovery and peer disconnect/reconnect tests beyond the current persistent-peer full mesh.
-2. Test full node restart and backup/restore from a saved data directory, including AppHash comparison.
-3. Add multi-node state-sync or snapshot recovery validation.
-4. Add load/propagation measurements across multiple transaction batches and record observed block intervals over a longer window.
+1. Seed-node discovery is now implemented in the CI harness using a dedicated CometBFT seed-mode node and a fresh observer with no persistent peers; pending CI verification.
+2. Same-validator cold backup/restore and independent non-validator cold recovery are implemented and passed CI run 53296265359, including AppHash, balance, supply, and catch-up comparisons.
+3. Fresh non-validator CometBFT state-sync/snapshot bootstrap passed CI run 53296265359, including snapshot-restored evidence and AppHash comparison.
+4. The load harness now runs three batches of five transactions and records each batch's height range and total elapsed time; pending CI verification. The earlier five-transaction sample completed in 24,279 ms, so it was only a smoke sample, not a sustained capacity benchmark.
 5. Document private RPC access, monitoring, validator-key custody, backups, and incident response.
 6. Rehearse an approved test-only software upgrade without inventing a production plan name.
-7. Run a final Stage 4 review and CI pass before declaring Stage 4 complete.
+7. Run a final Stage 4 review and CI pass before declaring Stage 4 complete. A real two-binary software-upgrade rehearsal remains unverified: existing upgrade-keeper handler tests are not a substitute for upgrading a running testnet between versioned binaries.
 
 Production endpoints, production keys, token allocations, rewards, fees, and mainnet parameters remain out of scope.
