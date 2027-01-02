@@ -1,10 +1,10 @@
 # HJC Stage 3 — Native Coin Implementation Audit
 
-Status: **CODE IMPLEMENTATION VERIFIED; final Stage 3 acceptance review remains open.**
+Status: **STAGE 3 COMPLETE — CODE MILESTONE VERIFIED. Production launch remains deferred on the explicit decisions in Section 7.**
 Branch: `stage-3-hjc-native-coin`
-Verified code commit: `a73563cc89b7ffcc130176d17ee365f6fde21431`
-- Push CI run #53224890746: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53224890746 — all 9 workflow steps passed.
-- PR CI run #53224895954: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53224895954 — pending at the time of this audit update.
+Verified code commit: `29edfd44ca738de8adca4fa6262329b2d619e458`
+- Push CI run #53225320250: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53225320250 — all 9 workflow steps passed.
+- PR CI run #53225322751: https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53225322751 — pending at the time of this audit update.
 - PR #1 remains open, draft, and unmerged. Do not merge without explicit user approval.
 
 Roadmap objective: implement HJC as the chain's native coin, with supply and denomination invariants enforced in the application.
@@ -69,8 +69,8 @@ Runtime keeper-level tests use actual SDK keepers with the HJC restricted bank k
 - The standard `x/upgrade` module is registered first in the PreBlock order.
 - The only HJCApp-level registration path is `RegisterGuardedHJCUpgradeHandler`. It registers a standard SDK migration handler wrapped with mandatory live invariants.
 - The mandatory post-migration checks read the actual bank keeper's `uhjc` supply, the actual staking keeper's bond denomination, and the actual mint keeper's denomination and maximum-supply parameter.
-- The guarded handler validates the module manager, runs SDK v0.55.2 `ModuleManager.RunMigrations`, checks that the returned version map exactly matches the running module manager, and then runs all required post-migration invariants.
-- Integration tests execute the registered handler through the real SDK UpgradeKeeper. They prove that exact-cap supply succeeds, over-cap supply aborts, and changed staking/mint denominations or an unbounded mint maximum abort migration.
+- The guarded handler rejects unknown or future source module-version entries, validates the module manager, runs SDK v0.55.2 `ModuleManager.RunMigrations`, checks that the returned version map exactly matches the running module manager, and then runs all required post-migration invariants.
+- Integration tests execute the registered handler through the real SDK UpgradeKeeper. They prove that exact-cap supply succeeds, over-cap supply aborts, changed staking/mint denominations or an unbounded mint maximum abort migration, and unknown source module-version entries are rejected.
 - No release-specific named upgrade handler is registered in the running application because no HJC upgrade plan/name or migration scope has been approved. Do not invent a plan name or register a speculative no-op handler.
 - No store-loader is configured because no actual upgrade adding, renaming, or deleting stores has been approved. A release that changes store keys must implement and test the corresponding `UpgradeStoreLoader` before scheduling that plan.
 - The generic migration framework is implemented; a future release still needs its exact approved plan name, app-specific state changes, and any store-loader.
@@ -103,8 +103,12 @@ Push workflow run #53224890746 completed successfully with all 9 steps passing:
 
 PR workflow run #53224895954 was still pending when this audit update was prepared. The audit-document update itself must also pass CI before it is considered verified.
 
-## 9. Stage 3 acceptance rule
+## 9. Stage 3 acceptance
 
-Stage 3 code acceptance requires the native `uhjc` denomination to be wired into actual genesis/runtime state; the 21,000,000 HJC cap to be enforced by the restricted bank keeper; staking, mint, and distribution paths to be covered by actual keeper tests; module identity/order protections to be active; migration postconditions to read live keeper state; automatic issuance to remain disabled until policy approval; and the complete integration suite to pass.
+Stage 3 code acceptance is complete on commit `29edfd44ca738de8adca4fa6262329b2d619e458`: the native `uhjc` denomination is wired into actual genesis/runtime state; the 21,000,000 HJC cap is enforced by the restricted bank keeper; staking, mint, distribution, and slashing paths are covered by actual keeper tests; module identity/order protections are active; migration postconditions read live keeper state; automatic issuance remains disabled until policy approval; and the complete integration suite passes.
+
+Production launch remains blocked on the explicit decisions in Section 7 and a separate independent security review.
+
+The acceptance criteria that were used are: the native `uhjc` denomination to be wired into actual genesis/runtime state; the 21,000,000 HJC cap to be enforced by the restricted bank keeper; staking, mint, and distribution paths to be covered by actual keeper tests; module identity/order protections to be active; migration postconditions to read live keeper state; automatic issuance to remain disabled until policy approval; and the complete integration suite to pass.
 
 Production launch remains blocked on the deferred decisions above and a separate security review. Do not merge PR #1 unless the user explicitly authorizes the merge.
