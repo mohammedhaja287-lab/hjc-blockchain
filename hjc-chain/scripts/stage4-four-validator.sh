@@ -285,7 +285,7 @@ grep -Fq 'Snapshot restored' "$EVIDENCE/node-4-state-sync.log" || fail "recovery
 # delimiters and values (for example connection=<ESC>[0msnapshot). Normalize
 # color codes before asserting the local ABCI client evidence.
 strip_ansi() {
-  sed -E 's/\033\[[0-9;]*m//g' "$1"
+  sed -E 's/\x1B\[[0-9;]*m//g' "$1"
 }
 
 # This daemon embeds the ABCI application through CometBFT's localClient;
