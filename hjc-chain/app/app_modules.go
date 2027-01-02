@@ -26,7 +26,7 @@ func (app *HJCApp) initializeHJCModules() error {
 	if app == nil || app.BaseApp == nil {
 		return fmt.Errorf("HJC BaseApp foundation is required")
 	}
-	if app.ModuleManager != nil {
+	if app.moduleManager != nil {
 		return fmt.Errorf("HJC modules are already initialized")
 	}
 	// StakingKeeper and UpgradeKeeper are pointers and provide reliable
