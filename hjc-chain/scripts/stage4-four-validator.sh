@@ -36,9 +36,11 @@ for i in 0 1 2 3; do
   ADDRESSES[$i]="$("$HJCD" keys show validator -a --keyring-backend test --home "$home")"
   NODE_IDS[$i]="$("$HJCD" comet show-node-id --home "$home")"
   [[ -n "${ADDRESSES[$i]}" && -n "${NODE_IDS[$i]}" ]] || fail "node $i key or node ID missing"
-  for prior in $(seq 0 $((i - 1))); do
-    [[ "${NODE_IDS[$prior]}" != "${NODE_IDS[$i]}" ]] || fail "duplicate CometBFT node ID"
-  done
+  if (( i > 0 )); then
+    for prior in $(seq 0 $((i - 1))); do
+      [[ "${NODE_IDS[$prior]}" != "${NODE_IDS[$i]}" ]] || fail "duplicate CometBFT node ID"
+    done
+  fi
   echo "Prepared node $i: account=${ADDRESSES[$i]} node_id=${NODE_IDS[$i]}"
 done
 
