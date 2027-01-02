@@ -2,8 +2,8 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"encoding/json"
+	"fmt"
 
 	sdkmath "cosmossdk.io/math"
 	"github.com/cosmos/cosmos-sdk/codec"
