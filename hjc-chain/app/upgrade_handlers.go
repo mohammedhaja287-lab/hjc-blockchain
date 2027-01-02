@@ -77,7 +77,7 @@ func (app *HJCApp) RegisterHJCUpgradeHandler(name string, handler upgradetypes.U
 	return RegisterHJCUpgradeHandler(app.UpgradeKeeper, name, handler)
 }
 
- // RegisterGuardedHJCUpgradeHandler registers a release-specific SDK migration
+// RegisterGuardedHJCUpgradeHandler registers a release-specific SDK migration
  // handler that always checks the live uhjc supply through this app's BankKeeper.
  // The caller must provide the exact approved on-chain plan name; this method
  // deliberately does not invent or schedule an upgrade plan.
