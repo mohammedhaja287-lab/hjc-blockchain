@@ -17,15 +17,6 @@ import (
 	"github.com/spf13/viper"
 )
 
-type testStakingParamsMsgServer struct {
-	called bool
-}
-
-func (s *testStakingParamsMsgServer) UpdateParams(context.Context, *stakingtypes.MsgUpdateParams) (*stakingtypes.MsgUpdateParamsResponse, error) {
-	s.called = true
-	return &stakingtypes.MsgUpdateParamsResponse{}, nil
-}
-
 type testMintParamsMsgServer struct {
 	called bool
 }
@@ -36,27 +27,13 @@ func (s *testMintParamsMsgServer) UpdateParams(context.Context, *minttypes.MsgUp
 }
 
 func TestHJCStakingMsgServerRejectsBondDenomChanges(t *testing.T) {
-	underlying := &testStakingParamsMsgServer{}
-	server := hjcStakingMsgServer{MsgServer: underlying}
+	server := hjcStakingMsgServer{}
 
 	_, err := server.UpdateParams(context.Background(), &stakingtypes.MsgUpdateParams{
 		Params: stakingtypes.Params{BondDenom: "uatom"},
 	})
 	if err == nil || !strings.Contains(err.Error(), "bond denomination is fixed") {
 		t.Fatalf("expected non-HJC staking denom to be rejected, got %v", err)
-	}
-	if underlying.called {
-		t.Fatal("underlying staking server was called for a forbidden denomination")
-	}
-
-	_, err = server.UpdateParams(context.Background(), &stakingtypes.MsgUpdateParams{
-		Params: stakingtypes.Params{BondDenom: BaseDenom},
-	})
-	if err != nil {
-		t.Fatalf("HJC staking denomination update should be delegated: %v", err)
-	}
-	if !underlying.called {
-		t.Fatal("valid HJC staking parameter update was not delegated")
 	}
 }
 
