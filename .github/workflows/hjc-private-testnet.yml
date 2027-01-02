@@ -33,7 +33,7 @@ jobs:
       - name: Resolve and verify Go dependencies
         working-directory: hjc-chain
         run: |
-          go mod download
+          go mod tidy
           go mod verify
       - name: Validate private testnet script syntax
         run: bash -n scripts/private-testnet/run.sh
