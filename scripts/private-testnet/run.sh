@@ -113,23 +113,6 @@ stop_node() {
   PIDS[$i]=""
 }
 
-wait_for_status() {
-  local i="$1"
-  local output="$ROOT/status-$i.json"
-  for attempt in $(seq 1 60); do
-    if curl --fail --silent "$(rpc_url "$i")/status" >"$output"; then
-      if jq -e '.result.node_info.id != null' "$output" >/dev/null; then
-        return 0
-      fi
-    fi
-    if [[ -n "${PIDS[$i]:-}" ]] && ! kill -0 "${PIDS[$i]}" 2>/dev/null; then
-      fail "node $i exited before RPC status became available"
-    fi
-    sleep 1
-  done
-  fail "node $i RPC status did not become available"
-}
-
 node_height() {
   local i="$1"
   curl --fail --silent "$(rpc_url "$i")/status" |
@@ -260,12 +243,14 @@ for i in $(seq 1 $((VALIDATORS - 1))); do
   cp "${HOMES[0]}/config/genesis.json" "${HOMES[$i]}/config/genesis.json"
 done
 
-# Keep every RPC and P2P listener on loopback. Discover node IDs from the
-# local status endpoints, then restart with an explicit persistent-peer mesh.
+# Keep every RPC and P2P listener on loopback. Read node IDs directly from
+# each generated CometBFT node key; do not start isolated validators merely
+# to discover their IDs.
 for i in $(seq 0 $((VALIDATORS - 1))); do
+  NODE_IDS[$i]="$("$HJCD" comet show-node-id --home "${HOMES[$i]}")"
+  [[ -n "${NODE_IDS[$i]}" ]] || fail "could not read node ID for validator $i"
   set_toml "rpc" "laddr" "tcp://127.0.0.1:${RPC_PORTS[$i]}" string "${HOMES[$i]}/config/config.toml"
   set_toml "p2p" "laddr" "tcp://127.0.0.1:${P2P_PORTS[$i]}" string "${HOMES[$i]}/config/config.toml"
-  set_toml "p2p" "persistent_peers" "" string "${HOMES[$i]}/config/config.toml"
   set_toml "p2p" "pex" "false" bool "${HOMES[$i]}/config/config.toml"
   set_toml "p2p" "addr_book_strict" "false" bool "${HOMES[$i]}/config/config.toml"
   set_toml "consensus" "timeout_commit" "5s" string "${HOMES[$i]}/config/config.toml"
@@ -273,14 +258,7 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
   set_toml "grpc-web" "address" "127.0.0.1:$((9091 + i * 10))" string "${HOMES[$i]}/config/app.toml"
   set_toml "grpc-web" "enable" "false" bool "${HOMES[$i]}/config/app.toml"
   set_toml "api" "enable" "false" bool "${HOMES[$i]}/config/app.toml"
-  start_node "$i"
 done
-
-for i in $(seq 0 $((VALIDATORS - 1))); do
-  wait_for_status "$i"
-  NODE_IDS[$i]="$(jq -er '.result.node_info.id' "$ROOT/status-$i.json")"
-done
-for i in $(seq 0 $((VALIDATORS - 1))); do stop_node "$i"; done
 
 for i in $(seq 0 $((VALIDATORS - 1))); do
   peers=""
