@@ -71,15 +71,6 @@ func NewHJCModuleMigrationHandler(
 	}
 }
 
-// RegisterHJCUpgradeHandler registers a release-specific handler on the
-// application's SDK UpgradeKeeper.
-func (app *HJCApp) RegisterHJCUpgradeHandler(name string, handler upgradetypes.UpgradeHandler) error {
-	if app == nil || app.upgradeKeeper == nil {
-		return fmt.Errorf("HJC UpgradeKeeper must be initialized before registering upgrade handlers")
-	}
-	return RegisterHJCUpgradeHandler(app.upgradeKeeper, name, handler)
-}
-
 // RegisterGuardedHJCUpgradeHandler registers a release-specific SDK migration
 // handler that always checks the live uhjc supply through this app's BankKeeper.
 // The caller must provide the exact approved on-chain plan name; this method
