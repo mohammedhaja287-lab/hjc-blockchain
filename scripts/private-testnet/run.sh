@@ -1,0 +1,353 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+CHAIN_ID="${HJC_TESTNET_CHAIN_ID:-hjc-testnet-1}"
+VALIDATORS=4
+TARGET_HEIGHT="${HJC_TESTNET_TARGET_HEIGHT:-6}"
+ROOT="${HJC_TESTNET_HOME:-$(mktemp -d)}"
+KEEP_HOME="${HJC_TESTNET_KEEP_HOME:-false}"
+HJCD="${HJCD:-}"
+
+if [[ -z "$HJCD" ]]; then
+  HJCD="$ROOT/hjcd"
+  (cd hjc-chain && go build -o "$HJCD" ./cmd/hjcd)
+fi
+if [[ ! -x "$HJCD" ]]; then
+  echo "HJC daemon binary is not executable: $HJCD" >&2
+  exit 1
+fi
+
+declare -a HOMES PIDS NODE_IDS P2P_PORTS RPC_PORTS
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  HOMES[$i]="$ROOT/node$i"
+  PIDS[$i]=""
+  NODE_IDS[$i]=""
+  P2P_PORTS[$i]=$((26656 + i * 10))
+  RPC_PORTS[$i]=$((26657 + i * 10))
+done
+
+cleanup() {
+  local i
+  for i in $(seq 0 $((VALIDATORS - 1))); do
+    if [[ -n "${PIDS[$i]:-}" ]] && kill -0 "${PIDS[$i]}" 2>/dev/null; then
+      kill -TERM "${PIDS[$i]}" 2>/dev/null || true
+    fi
+  done
+  for i in $(seq 0 $((VALIDATORS - 1))); do
+    if [[ -n "${PIDS[$i]:-}" ]]; then
+      wait "${PIDS[$i]}" 2>/dev/null || true
+    fi
+  done
+  if [[ "$KEEP_HOME" != "true" ]]; then
+    rm -rf "$ROOT"
+  else
+    echo "Private testnet artifacts retained at: $ROOT"
+  fi
+}
+trap cleanup EXIT
+
+fail() {
+  echo "PRIVATE TESTNET FAILED: $*" >&2
+  local i
+  for i in $(seq 0 $((VALIDATORS - 1))); do
+    local log="$ROOT/node$i.log"
+    if [[ -f "$log" ]]; then
+      echo "----- $log -----" >&2
+      tail -n 250 "$log" >&2 || true
+    fi
+  done
+  exit 1
+}
+
+set_toml() {
+  local section="$1" key="$2" value="$3" kind="$4" file="$5"
+  local formatted="$value"
+  if [[ "$kind" == "string" ]]; then
+    formatted="\"$value\""
+  fi
+  local tmp="$file.tmp"
+  awk -v section="$section" -v key="$key" -v value="$formatted" '
+    BEGIN { in_section = 0; found = 0 }
+    /^\\[/ {
+      in_section = ($0 == "[" section "]")
+    }
+    in_section && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
+      print key " = " value
+      found = 1
+      next
+    }
+    { print }
+    END { if (!found) exit 2 }
+  ' "$file" > "$tmp" || fail "could not set [$section].$key in $file"
+  mv "$tmp" "$file"
+}
+
+rpc_url() {
+  local i="$1"
+  printf 'http://127.0.0.1:%s' "${RPC_PORTS[$i]}"
+}
+
+start_node() {
+  local i="$1"
+  local home="${HOMES[$i]}"
+  local log="$ROOT/node$i.log"
+  "$HJCD" start --home "$home" --minimum-gas-prices 0uhjc --log_level info >>"$log" 2>&1 &
+  PIDS[$i]=$!
+}
+
+stop_node() {
+  local i="$1"
+  if [[ -n "${PIDS[$i]:-}" ]] && kill -0 "${PIDS[$i]}" 2>/dev/null; then
+    kill -TERM "${PIDS[$i]}" 2>/dev/null || true
+    wait "${PIDS[$i]}" 2>/dev/null || true
+  fi
+  PIDS[$i]=""
+}
+
+wait_for_status() {
+  local i="$1"
+  local output="$ROOT/status-$i.json"
+  for attempt in $(seq 1 60); do
+    if curl --fail --silent "$(rpc_url "$i")/status" >"$output"; then
+      if jq -e '.result.node_info.id != null' "$output" >/dev/null; then
+        return 0
+      fi
+    fi
+    if [[ -n "${PIDS[$i]:-}" ]] && ! kill -0 "${PIDS[$i]}" 2>/dev/null; then
+      fail "node $i exited before RPC status became available"
+    fi
+    sleep 1
+  done
+  fail "node $i RPC status did not become available"
+}
+
+node_height() {
+  local i="$1"
+  curl --fail --silent "$(rpc_url "$i")/status" |
+    jq -er '.result.sync_info.latest_block_height | tonumber'
+}
+
+node_peers() {
+  local i="$1"
+  curl --fail --silent "$(rpc_url "$i")/net_info" |
+    jq -er '.result.n_peers | tonumber'
+}
+
+wait_for_network_height() {
+  local minimum="$1"
+  for attempt in $(seq 1 180); do
+    local ready=0
+    for i in $(seq 0 $((VALIDATORS - 1))); do
+      local height
+      height="$(node_height "$i" 2>/dev/null || echo 0)"
+      if (( height >= minimum )); then
+        ready=$((ready + 1))
+      fi
+    done
+    if (( ready == VALIDATORS )); then
+      return 0
+    fi
+    sleep 1
+  done
+  fail "all validators did not reach height $minimum"
+}
+
+common_height() {
+  local minimum=""
+  for i in $(seq 0 $((VALIDATORS - 1))); do
+    local height
+    height="$(node_height "$i")"
+    if [[ -z "$minimum" ]] || (( height < minimum )); then
+      minimum="$height"
+    fi
+  done
+  printf '%s\n' "$minimum"
+}
+
+app_hash_at() {
+  local i="$1" height="$2"
+  curl --fail --silent "$(rpc_url "$i")/commit?height=$height" |
+    jq -er '.result.signed_header.header.app_hash'
+}
+
+balance_at() {
+  local i="$1" address="$2" height="$3"
+  "$HJCD" query bank balances "$address" --home "${HOMES[$i]}" \
+    --node "tcp://127.0.0.1:${RPC_PORTS[$i]}" --height "$height" --output json |
+    jq -er '[.balances[]? | select(.denom == "uhjc") | .amount | tonumber] | add // 0'
+}
+
+supply_at() {
+  local i="$1" height="$2"
+  "$HJCD" query bank total-supply-of uhjc --home "${HOMES[$i]}" \
+    --node "tcp://127.0.0.1:${RPC_PORTS[$i]}" --height "$height" --output json |
+    jq -er 'select(.amount.denom == "uhjc") | .amount.amount | tonumber'
+}
+
+wait_for_tx() {
+  local i="$1" hash="$2"
+  local url="$(rpc_url "$i")/tx?hash=0x$hash&prove=true"
+  for attempt in $(seq 1 90); do
+    local output="$ROOT/tx-$hash.json"
+    if curl --fail --silent "$url" >"$output" 2>/dev/null; then
+      local code
+      code="$(jq -r '.result.tx_result.code // empty' "$output")"
+      if [[ "$code" =~ ^[0-9]+$ ]]; then
+        [[ "$code" == "0" ]] || fail "transaction $hash committed with code $code"
+        jq -er '.result.height | tonumber' "$output"
+        return 0
+      fi
+    fi
+    sleep 1
+  done
+  fail "transaction $hash was not committed"
+}
+
+echo "Stage 4 private testnet: initializing $VALIDATORS validators on $CHAIN_ID"
+mkdir -p "$ROOT"
+
+# Each validator gets an independent node key and CometBFT private validator key.
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  "$HJCD" init "hjc-private-validator-$i" --chain-id "$CHAIN_ID" --home "${HOMES[$i]}" >/dev/null
+  "$HJCD" keys add "validator$i" --keyring-backend test --home "${HOMES[$i]}" >/dev/null
+done
+"$HJCD" keys add recipient --keyring-backend test --home "${HOMES[0]}" >/dev/null
+
+declare -a VALIDATOR_ADDRESSES
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  VALIDATOR_ADDRESSES[$i]="$("$HJCD" keys show "validator$i" -a --keyring-backend test --home "${HOMES[$i]}")"
+done
+RECIPIENT_ADDRESS="$("$HJCD" keys show recipient -a --keyring-backend test --home "${HOMES[0]}")"
+
+# The coordinator genesis contains only ephemeral test allocations.
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  "$HJCD" genesis add-genesis-account "${VALIDATOR_ADDRESSES[$i]}" 1000000000uhjc --home "${HOMES[0]}" >/dev/null
+done
+"$HJCD" genesis add-genesis-account "$RECIPIENT_ADDRESS" 100000000uhjc --home "${HOMES[0]}" >/dev/null
+
+# All gentx commands use the corresponding validator home so the gentx
+# contains that node's own CometBFT consensus public key.
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  cp "${HOMES[0]}/config/genesis.json" "${HOMES[$i]}/config/genesis.json"
+  "$HJCD" genesis gentx "validator$i" 1000000uhjc --chain-id "$CHAIN_ID" \
+    --keyring-backend test --home "${HOMES[$i]}" >/dev/null
+  if [[ "$i" -ne 0 ]]; then
+    cp "${HOMES[$i]}"/config/gentx/*.json "${HOMES[0]}/config/gentx/"
+  fi
+done
+"$HJCD" genesis collect-gentxs --home "${HOMES[0]}" >/dev/null
+
+# Apply the approved initial testnet block-size target. The block interval is
+# set in each CometBFT config below; these are testnet-only values.
+tmp_genesis="${HOMES[0]}/config/genesis.json.tmp"
+jq '.consensus_params.block.max_bytes = "4194304"' "${HOMES[0]}/config/genesis.json" >"$tmp_genesis"
+mv "$tmp_genesis" "${HOMES[0]}/config/genesis.json"
+jq -e '.chain_id == "hjc-testnet-1" and (.app_state.genutil.gen_txs | length) == 4 and .app_state.staking.params.bond_denom == "uhjc" and .app_state.mint.params.mint_denom == "uhjc" and .app_state.mint.params.max_supply == "21000000000000" and (.consensus_params.block.max_bytes | tostring) == "4194304"' "${HOMES[0]}/config/genesis.json" >/dev/null ||
+  fail "generated testnet genesis failed HJC invariant checks"
+
+for i in $(seq 1 $((VALIDATORS - 1))); do
+  cp "${HOMES[0]}/config/genesis.json" "${HOMES[$i]}/config/genesis.json"
+done
+
+# Keep every RPC and P2P listener on loopback. Discover node IDs from the
+# local status endpoints, then restart with an explicit persistent-peer mesh.
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  set_toml "rpc" "laddr" "tcp://127.0.0.1:${RPC_PORTS[$i]}" string "${HOMES[$i]}/config/config.toml"
+  set_toml "p2p" "laddr" "tcp://127.0.0.1:${P2P_PORTS[$i]}" string "${HOMES[$i]}/config/config.toml"
+  set_toml "p2p" "persistent_peers" "" string "${HOMES[$i]}/config/config.toml"
+  set_toml "p2p" "pex" "false" bool "${HOMES[$i]}/config/config.toml"
+  set_toml "p2p" "addr_book_strict" "false" bool "${HOMES[$i]}/config/config.toml"
+  set_toml "consensus" "timeout_commit" "5s" string "${HOMES[$i]}/config/config.toml"
+  start_node "$i"
+done
+
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  wait_for_status "$i"
+  NODE_IDS[$i]="$(jq -er '.result.node_info.id' "$ROOT/status-$i.json")"
+done
+for i in $(seq 0 $((VALIDATORS - 1))); do stop_node "$i"; done
+
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  peers=""
+  for j in $(seq 0 $((VALIDATORS - 1))); do
+    [[ "$i" == "$j" ]] && continue
+    [[ -n "$peers" ]] && peers+=","
+    peers+="${NODE_IDS[$j]}@127.0.0.1:${P2P_PORTS[$j]}"
+  done
+  set_toml "p2p" "persistent_peers" "$peers" string "${HOMES[$i]}/config/config.toml"
+  start_node "$i"
+done
+
+wait_for_network_height "$TARGET_HEIGHT"
+common="$(common_height)"
+[[ "$common" =~ ^[0-9]+$ ]] || fail "could not determine common block height"
+echo "PASS: all four validators reached height $common on $CHAIN_ID"
+
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  peers="$(node_peers "$i")"
+  (( peers >= VALIDATORS - 1 )) || fail "node $i has $peers peers; expected at least $((VALIDATORS - 1))"
+  status_file="$ROOT/mesh-status-$i.json"
+  curl --fail --silent "$(rpc_url "$i")/status" >"$status_file"
+  jq -e --arg chain "$CHAIN_ID" '.result.node_info.network == $chain' "$status_file" >/dev/null ||
+    fail "node $i reports the wrong chain ID"
+  hash="$(app_hash_at "$i" "$common")"
+  if [[ "$i" -eq 0 ]]; then
+    reference_hash="$hash"
+  elif [[ "$hash" != "$reference_hash" ]]; then
+    fail "AppHash mismatch at height $common: node 0=$reference_hash node $i=$hash"
+  fi
+done
+echo "PASS: all validators have three persistent peers and matching AppHash $reference_hash at height $common"
+
+# Submit a real transfer through node 0 and verify that every node commits the
+# same recipient balance and unchanged total supply.
+before_supply="$(supply_at 0 "$common")"
+before_recipient="$(balance_at 0 "$RECIPIENT_ADDRESS" "$common")"
+tx_output="$("$HJCD" tx bank send "${VALIDATOR_ADDRESSES[0]}" "$RECIPIENT_ADDRESS" 1234uhjc \
+  --from validator0 --keyring-backend test --chain-id "$CHAIN_ID" \
+  --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --home "${HOMES[0]}" \
+  --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
+tx_hash="$(jq -er '.txhash' <<<"$tx_output")"
+tx_height="$(wait_for_tx 0 "$tx_hash")"
+wait_for_network_height "$tx_height"
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  got="$(balance_at "$i" "$RECIPIENT_ADDRESS" "$tx_height")"
+  [[ "$got" -eq "$((before_recipient + 1234))" ]] || fail "node $i recipient balance mismatch after transfer"
+  got_supply="$(supply_at "$i" "$tx_height")"
+  [[ "$got_supply" -eq "$before_supply" ]] || fail "node $i total supply changed during transfer"
+done
+echo "PASS: transfer committed and balances/supply converged across all validators"
+
+# Exercise a validator failure: three of four validators must continue to
+# commit blocks, then the stopped validator must rejoin and catch up.
+pre_failure_height="$(common_height)"
+stop_node 3
+for attempt in $(seq 1 90); do
+  current="$(node_height 0 2>/dev/null || echo 0)"
+  if (( current > pre_failure_height )); then
+    break
+  fi
+  sleep 1
+done
+current="$(node_height 0)"
+(( current > pre_failure_height )) || fail "remaining three validators did not progress while validator 3 was offline"
+echo "PASS: remaining three validators continued from height $pre_failure_height to $current"
+
+start_node 3
+for attempt in $(seq 1 120); do
+  height="$(node_height 3 2>/dev/null || echo 0)"
+  if (( height >= current )); then
+    break
+  fi
+  sleep 1
+done
+height="$(node_height 3)"
+(( height >= current )) || fail "validator 3 did not catch up after restart"
+recovered_common="$(common_height)"
+reference_hash="$(app_hash_at 0 "$recovered_common")"
+for i in $(seq 1 $((VALIDATORS - 1))); do
+  hash="$(app_hash_at "$i" "$recovered_common")"
+  [[ "$hash" == "$reference_hash" ]] || fail "post-recovery AppHash mismatch at node $i"
+done
+echo "PASS: validator 3 rejoined; all four validators converged at height $recovered_common"
+echo "PASS: private testnet uses loopback RPC/P2P, persistent peers, 5s commit timeout, and 4 MiB max block bytes"
