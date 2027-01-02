@@ -50,7 +50,6 @@ func TestValidateHJCModuleImplementationAcceptsReviewedGenutilWrapper(t *testing
 	}
 }
 
-
 func TestHJCRejectsModuleManagerMutationBeforeConsensusExecution(t *testing.T) {
 	opts := viper.New()
 	opts.Set("home", t.TempDir())
