@@ -60,7 +60,7 @@ jobs:
           "$hjcd" query bank --help >/dev/null
           "$hjcd" query staking --help >/dev/null
           "$hjcd" init hjc-ci-smoke --chain-id hjc-local-1 --home "$node_home"
-          jq -e '.app_state.staking.params.bond_denom == "uhjc" and .app_state.mint.params.mint_denom == "uhjc"' "$node_home/config/genesis.json" >/dev/null
+          jq -e '.app_state.staking.params.bond_denom == "uhjc" and .app_state.mint.params.mint_denom == "uhjc" and .app_state.mint.params.max_supply == "21000000000000"' "$node_home/config/genesis.json" >/dev/null
           echo "PASS: hjcd init defaults staking and mint denominations to uhjc without an explicit flag"
           "$hjcd" keys add validator --keyring-backend test --home "$node_home"
           "$hjcd" keys add recipient --keyring-backend test --home "$node_home"
@@ -236,10 +236,10 @@ jobs:
           test "$after_recipient" -eq "$((before_recipient + 1234))"
           test "$after_sender" -eq "$((before_sender - 1235))"
           supply_delta="$((after_supply - before_supply))"
-          test "$supply_delta" -eq 20
+          test "$supply_delta" -eq 0
           test "$after_supply" -le 21000000000000
           echo "PASS: transfer committed; recipient gained 1234 uhjc and sender paid exactly 1234 uhjc plus 1 uhjc fee"
-          echo "PASS: total uhjc supply increased by the expected 20 uhjc block issuance: $before_supply -> $after_supply uhjc"
+          echo "PASS: total uhjc supply remained unchanged; automatic issuance is disabled pending approved HJC tokenomics: $before_supply -> $after_supply uhjc"
 
           echo "CHECK: submitting a real HJC staking delegation"
           validator_operator_address="$("$hjcd" keys show validator --bech val -a --keyring-backend test --home "$node_home")"
