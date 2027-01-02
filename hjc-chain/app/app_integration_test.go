@@ -31,7 +31,7 @@ func TestNewHJCAppConstructsCompleteApplication(t *testing.T) {
 	if hjc.Configurator == nil {
 		t.Fatal("module services were not configured")
 	}
-	if hjc.StakingKeeper == nil || hjc.UpgradeKeeper == nil {
+	if hjc.StakingKeeper == nil || hjc.upgradeKeeper == nil {
 		t.Fatal("required module keepers were not initialized")
 	}
 }
