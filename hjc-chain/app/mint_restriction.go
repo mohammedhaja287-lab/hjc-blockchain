@@ -26,7 +26,7 @@ func HJCMintingRestriction(
 
 		for _, coin := range coins {
 			if coin.Denom != BaseDenom {
-				continue
+				return fmt.Errorf("HJC minting is restricted to the native denomination %q; got %q", BaseDenom, coin.Denom)
 			}
 			supply := currentSupply(ctx, BaseDenom).Amount
 			nextSupply := supply.Add(coin.Amount)
