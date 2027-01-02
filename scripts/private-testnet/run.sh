@@ -42,7 +42,15 @@ done
 
 SYNC_PID=""
 RECOVERY_PID=""
+SEED_PID=""
+DISCOVERY_PID=""
 cleanup() {
+  for extra_pid in "$DISCOVERY_PID" "$SEED_PID"; do
+    if [[ -n "$extra_pid" ]] && kill -0 "$extra_pid" 2>/dev/null; then kill -TERM "$extra_pid" 2>/dev/null || true; fi
+  done
+  for extra_pid in "$DISCOVERY_PID" "$SEED_PID"; do
+    if [[ -n "$extra_pid" ]]; then wait "$extra_pid" 2>/dev/null || true; fi
+  done
   local i
   if [[ -n "$RECOVERY_PID" ]] && kill -0 "$RECOVERY_PID" 2>/dev/null; then kill -TERM "$RECOVERY_PID" 2>/dev/null || true; fi
   if [[ -n "$RECOVERY_PID" ]]; then wait "$RECOVERY_PID" 2>/dev/null || true; fi
@@ -81,6 +89,9 @@ fail() {
     fi
   done
   if [[ -f "$ROOT/independent-recovery.log" ]]; then tail -n 250 "$ROOT/independent-recovery.log" >&2 || true; fi
+  for extra_log in "$ROOT/seed-node.log" "$ROOT/seed-discovery-observer.log"; do
+    if [[ -f "$extra_log" ]]; then echo "----- $extra_log -----" >&2; tail -n 250 "$extra_log" >&2 || true; fi
+  done
   if [[ -f "$ROOT/state-sync.log" ]]; then
     echo "----- complete state-sync observer log (preserve all rejection/chunk events) -----" >&2
     cat "$ROOT/state-sync.log" >&2 || true
@@ -681,10 +692,6 @@ set_toml "p2p" "persistent_peers" "$seed_peers" string "$SEED_HOME/config/config
 "$HJCD" start --home "$SEED_HOME" --minimum-gas-prices 0uhjc --log_level info \
   --grpc-web.enable=false --rpc.pprof_laddr "127.0.0.1:6180" >>"$ROOT/seed-node.log" 2>&1 &
 SEED_PID=$!
-# Ensure cleanup always terminates the dedicated seed process.
-if [[ -n "$SEED_PID" ]]; then
-  :
-fi
 seed_ready=false
 for attempt in $(seq 1 90); do
   seed_peers_seen="$(curl --fail --silent "http://127.0.0.1:$SEED_RPC_PORT/net_info" 2>/dev/null | jq -r '.result.n_peers // 0' 2>/dev/null || echo 0)"
