@@ -177,9 +177,9 @@ func lifecycleSequence(app *HJCApp, address sdk.AccAddress) uint64 {
 func finalizeHJCLifecycleBlock(t *testing.T, app *HJCApp, height int64, txs ...[]byte) *abci.ResponseFinalizeBlock {
 	t.Helper()
 	response, err := app.FinalizeBlock(&abci.RequestFinalizeBlock{
-		Height:  height,
-		Time:    time.Now().UTC(),
-		Txs:     txs,
+		Height: height,
+		Time:   time.Now().UTC(),
+		Txs:    txs,
 	})
 	if err != nil {
 		t.Fatalf("FinalizeBlock at height %d: %v", height, err)
