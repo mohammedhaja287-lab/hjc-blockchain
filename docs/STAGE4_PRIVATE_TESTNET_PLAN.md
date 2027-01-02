@@ -16,6 +16,8 @@ Stage 4 is the private-testnet milestone defined in `docs/PROJECT_PLAN.md`. It v
 - Initial maximum block-size target: 4 MiB, subject to load testing.
 - Use CometBFT P2P with configured persistent peers and seed-node discovery as appropriate.
 - RPC/query access is read-only for testnet observers and restricted to loopback/private interfaces by default.
+- Each local validator must have unique CometBFT P2P/RPC, gRPC, and pprof ports. Disable unused gRPC-Web and public API listeners.
+- `allow_duplicate_ip=true` is permitted only for the same-host loopback CI mesh, where all nodes share 127.0.0.1; it is not a production default and must not be copied into production configuration without a separate security review.
 - Validator signing keys must be test-only and generated locally. Never reuse or commit production keys.
 
 These are testnet validation targets, not production endpoint, fee, validator, or allocation decisions.
@@ -23,7 +25,7 @@ These are testnet validation targets, not production endpoint, fee, validator, o
 ## 2. Current repository findings
 
 - The CI workflow currently creates one local validator, starts one daemon, sends a bank transfer, delegates and undelegates, restarts the daemon, and checks state/AppHash recovery.
-- The repository has no multi-validator private-testnet generator, no per-node configuration generator, no persistent-peer topology, and no dedicated private-testnet CI job.
+- The repository had no multi-validator private-testnet generator, no per-node configuration generator, no persistent-peer topology, and no dedicated private-testnet CI job. The Stage 4 branch is adding these as test-only tooling.
 - The application and daemon support genesis initialization and normal node startup, but the current CI smoke test uses `hjc-local-1` and a single node.
 - Stage 3 automatic minting is disabled pending an explicitly approved HJC issuance/reward policy. Testnet validation must not silently re-enable inflation.
 
