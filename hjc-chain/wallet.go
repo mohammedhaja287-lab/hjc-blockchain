@@ -21,6 +21,7 @@ const (
 	walletFileVersion      = 1
 	walletSaltSize         = 16
 	walletPBKDF2Iterations = 600000
+	maxWalletFileSize      = 1 << 20
 )
 
 var walletFileAAD = []byte("HJC encrypted wallet file v1")
@@ -125,6 +126,15 @@ func SaveWallet(path string, wallet Wallet, password []byte) error {
 	if err := os.Rename(tmpName, path); err != nil {
 		return fmt.Errorf("replace wallet file: %w", err)
 	}
+	// Persist the directory entry update where the filesystem supports directory sync.
+	dir, err := os.Open(filepath.Dir(path))
+	if err != nil {
+		return fmt.Errorf("open wallet directory for sync: %w", err)
+	}
+	defer dir.Close()
+	if err := dir.Sync(); err != nil {
+		return fmt.Errorf("sync wallet directory: %w", err)
+	}
 	return nil
 }
 
@@ -134,9 +144,17 @@ func LoadWallet(path string, password []byte) (Wallet, error) {
 	if len(password) < 12 {
 		return wallet, fmt.Errorf("wallet password must contain at least 12 bytes")
 	}
-	encoded, err := os.ReadFile(path)
+	file, err := os.Open(path)
 	if err != nil {
 		return wallet, err
+	}
+	defer file.Close()
+	encoded, err := io.ReadAll(io.LimitReader(file, maxWalletFileSize+1))
+	if err != nil {
+		return wallet, fmt.Errorf("read encrypted wallet: %w", err)
+	}
+	if len(encoded) > maxWalletFileSize {
+		return wallet, fmt.Errorf("encrypted wallet file exceeds %d bytes", maxWalletFileSize)
 	}
 	var envelope encryptedWalletFile
 	if err := json.Unmarshal(encoded, &envelope); err != nil {
