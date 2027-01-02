@@ -20,7 +20,7 @@ func (app *HJCApp) initializeHJCModuleManager(modules ...module.AppModule) error
 	if app == nil || app.BaseApp == nil {
 		return fmt.Errorf("HJC BaseApp foundation is required")
 	}
-	if app.ModuleManager != nil {
+	if app.moduleManager != nil {
 		return fmt.Errorf("HJC module manager is already initialized")
 	}
 	if app.StakingKeeper == nil || app.upgradeKeeper == nil {
@@ -51,9 +51,9 @@ func (app *HJCApp) initializeHJCModuleManager(modules ...module.AppModule) error
 		return err
 	}
 
-	app.ModuleManager = manager
+	app.moduleManager = manager
 	app.BasicModuleManager = basicManager
-	app.Configurator = configurator
+	app.configurator = configurator
 
 	// Install the guarded initializer before the application can accept genesis.
 	app.SetInitChainer(NewHJCInitChainer(app.Encoding.Codec, manager, app.upgradeKeeper))
@@ -84,24 +84,24 @@ func (app *HJCApp) initializeHJCModuleManager(modules ...module.AppModule) error
 
 // PreBlocker executes the SDK module manager's pre-block lifecycle.
 func (app *HJCApp) PreBlocker(ctx sdk.Context, _ *abci.RequestFinalizeBlock) (*sdk.ResponsePreBlock, error) {
-	if err := validateHJCModuleManager(app.ModuleManager); err != nil {
+	if err := validateHJCModuleManager(app.moduleManager); err != nil {
 		return nil, fmt.Errorf("HJC PreBlock module validation failed: %w", err)
 	}
-	return app.ModuleManager.PreBlock(ctx)
+	return app.moduleManager.PreBlock(ctx)
 }
 
 // BeginBlocker executes the SDK module manager's begin-block lifecycle.
 func (app *HJCApp) BeginBlocker(ctx sdk.Context) (sdk.BeginBlock, error) {
-	if err := validateHJCModuleManager(app.ModuleManager); err != nil {
+	if err := validateHJCModuleManager(app.moduleManager); err != nil {
 		return sdk.BeginBlock{}, fmt.Errorf("HJC BeginBlock module validation failed: %w", err)
 	}
-	return app.ModuleManager.BeginBlock(ctx)
+	return app.moduleManager.BeginBlock(ctx)
 }
 
 // EndBlocker executes the SDK module manager's end-block lifecycle.
 func (app *HJCApp) EndBlocker(ctx sdk.Context) (sdk.EndBlock, error) {
-	if err := validateHJCModuleManager(app.ModuleManager); err != nil {
+	if err := validateHJCModuleManager(app.moduleManager); err != nil {
 		return sdk.EndBlock{}, fmt.Errorf("HJC EndBlock module validation failed: %w", err)
 	}
-	return app.ModuleManager.EndBlock(ctx)
+	return app.moduleManager.EndBlock(ctx)
 }
