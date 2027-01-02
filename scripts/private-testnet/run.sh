@@ -235,7 +235,9 @@ done
 # All gentx commands use the corresponding validator home so the gentx
 # contains that node's own CometBFT consensus public key.
 for i in $(seq 0 $((VALIDATORS - 1))); do
-  cp "${HOMES[0]}/config/genesis.json" "${HOMES[$i]}/config/genesis.json"
+  if [[ "$i" -ne 0 ]]; then
+    cp "${HOMES[0]}/config/genesis.json" "${HOMES[$i]}/config/genesis.json"
+  fi
   "$HJCD" genesis gentx "validator$i" 1000000uhjc --chain-id "$CHAIN_ID" \
     --keyring-backend test --home "${HOMES[$i]}" >/dev/null
   if [[ "$i" -ne 0 ]]; then
