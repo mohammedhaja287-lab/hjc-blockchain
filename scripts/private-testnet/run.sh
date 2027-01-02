@@ -295,6 +295,18 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
 done
 echo "PASS: all validators have three persistent peers and matching AppHash $reference_hash at height $common"
 
+# Record the observed block interval against the approximately five-second
+# testnet target; do not hide scheduler/network variance behind configuration.
+if (( common >= 2 )); then
+  previous_block_time="$(curl --fail --silent "$(rpc_url 0)/block?height=$((common - 1))" | jq -er '.result.block.header.time')"
+  latest_block_time="$(curl --fail --silent "$(rpc_url 0)/block?height=$common" | jq -er '.result.block.header.time')"
+  previous_block_ns="$(date -u -d "$previous_block_time" +%s%N)"
+  latest_block_ns="$(date -u -d "$latest_block_time" +%s%N)"
+  observed_interval_ms=$(( (latest_block_ns - previous_block_ns) / 1000000 ))
+  (( observed_interval_ms > 0 )) || fail "could not measure a positive block interval"
+  echo "INFO: observed block interval from height $((common - 1)) to $common: ${observed_interval_ms}ms (target approximately 5000ms)"
+fi
+
 # Submit a real transfer through node 0 and verify that every node commits the
 # same recipient balance and unchanged total supply.
 before_supply="$(supply_at 0 "$common")"
