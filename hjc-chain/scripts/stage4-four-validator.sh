@@ -205,20 +205,20 @@ for i in 0 1 2 3; do
   [[ "$fifth_node_id" != "${NODE_IDS[$i]}" ]] || fail "fifth node reused a source P2P identity"
 done
 fifth_cfg="$fifth_home/config/config.toml"
-sed -i -E "s#^laddr = \\"tcp://127.0.0.1:26657\\"#laddr = \\"tcp://127.0.0.1:$fifth_rpc\\"#" "$fifth_cfg"
-sed -i -E "s#^laddr = \\"tcp://0.0.0.0:26656\\"#laddr = \\"tcp://0.0.0.0:$fifth_p2p\\"#" "$fifth_cfg"
+sed -i -E "s#^laddr = \"tcp://127.0.0.1:26657\"#laddr = \"tcp://127.0.0.1:$fifth_rpc\"#" "$fifth_cfg"
+sed -i -E "s#^laddr = \"tcp://0.0.0.0:26656\"#laddr = \"tcp://0.0.0.0:$fifth_p2p\"#" "$fifth_cfg"
 sed -i -E 's/^allow_duplicate_ip = false/allow_duplicate_ip = true/' "$fifth_cfg"
 fifth_peers=""
 for i in 0 1 2 3; do
   peer="${NODE_IDS[$i]}@127.0.0.1:${P2P_PORTS[$i]}"
   fifth_peers="${fifth_peers:+$fifth_peers,}$peer"
 done
-sed -i -E "s#^persistent_peers = \\".*\\"#persistent_peers = \\"$fifth_peers\\"#" "$fifth_cfg"
-sed -i -E "/^\\[statesync\\]/,/^\\[/{s/^enable = false$/enable = true/;s#^rpc_servers = \\".*\\"#rpc_servers = \\"$rpc_servers\\"#;s/^trust_height = .*/trust_height = $trust_height/;s/^trust_hash = \\".*\\"/trust_hash = \\"$trust_hash\\"/}" "$fifth_cfg"
+sed -i -E "s#^persistent_peers = \".*\"#persistent_peers = \"$fifth_peers\"#" "$fifth_cfg"
+sed -i -E "/^\\[statesync\\]/,/^\\[/{s/^enable = false$/enable = true/;s#^rpc_servers = \".*\"#rpc_servers = \"$rpc_servers\"#;s/^trust_height = .*/trust_height = $trust_height/;s/^trust_hash = \".*\"/trust_hash = \"$trust_hash\"/}" "$fifth_cfg"
 grep -F -A8 '[statesync]' "$fifth_cfg" >"$EVIDENCE/fifth-state-sync-config.txt"
 grep -q '^enable = true$' "$EVIDENCE/fifth-state-sync-config.txt" || fail "state sync not enabled on fifth node"
 grep -q "trust_height = $trust_height" "$EVIDENCE/fifth-state-sync-config.txt" || fail "fifth node trust height not configured"
-grep -q "trust_hash = \\"$trust_hash\\"" "$EVIDENCE/fifth-state-sync-config.txt" || fail "fifth node trust hash not configured"
+grep -Fq "trust_hash = \"$trust_hash\"" "$EVIDENCE/fifth-state-sync-config.txt" || fail "fifth node trust hash not configured"
 
 "$HJCD" start --home "$fifth_home" --minimum-gas-prices 0uhjc --rpc.pprof_laddr "127.0.0.1:$fifth_pprof" --state-sync.snapshot-interval 0 --state-sync.snapshot-keep-recent 2 >"$EVIDENCE/node-4-state-sync.log" 2>&1 &
 fifth_pid=$!
