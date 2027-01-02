@@ -44,10 +44,18 @@ func NewHJCGuardedModuleMigrationHandler(
 ) upgradetypes.UpgradeHandler {
 	migrate := NewHJCModuleMigrationHandler(manager, configurator)
 	return func(ctx context.Context, plan upgradetypes.Plan, fromVM module.VersionMap) (module.VersionMap, error) {
-		if manager == nil {\n\t\t\treturn nil, fmt.Errorf("HJC module manager is required for migrations")\n\t\t}\n\t\tif len(invariants) == 0 {
+		if manager == nil {
+			return nil, fmt.Errorf("HJC module manager is required for migrations")
+		}
+		if len(invariants) == 0 {
 			return nil, fmt.Errorf("at least one HJC post-migration invariant is required")
 		}
-		for i, invariant := range invariants {\n\t\t\tif invariant == nil {\n\t\t\t\treturn nil, fmt.Errorf("HJC post-migration invariant %d is nil", i)\n\t\t\t}\n\t\t}\n\t\tif fromVM == nil {
+		for i, invariant := range invariants {
+			if invariant == nil {
+				return nil, fmt.Errorf("HJC post-migration invariant %d is nil", i)
+			}
+		}
+		if fromVM == nil {
 			return nil, fmt.Errorf("HJC source module version map is required")
 		}
 		toVM, err := migrate(ctx, plan, fromVM)
@@ -64,9 +72,6 @@ func NewHJCGuardedModuleMigrationHandler(
 			}
 		}
 		for i, invariant := range invariants {
-			if invariant == nil {
-				return nil, fmt.Errorf("HJC post-migration invariant %d is nil", i)
-			}
 			if err := invariant(ctx, toVM); err != nil {
 				return nil, fmt.Errorf("HJC post-migration invariant %d failed: %w", i, err)
 			}
