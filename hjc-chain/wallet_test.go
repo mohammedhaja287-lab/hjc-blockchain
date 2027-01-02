@@ -229,7 +229,6 @@ func TestEncryptedWalletReplacesExistingFile(t *testing.T) {
 	}
 }
 
-
 type failingWalletTempFile struct {
 	walletTempFile
 	failWrite bool
