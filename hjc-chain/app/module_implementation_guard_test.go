@@ -89,7 +89,6 @@ func TestHJCRejectsModuleManagerMutationBeforeConsensusExecution(t *testing.T) {
 	}
 }
 
-
 func TestHJCRejectsModuleLifecycleOrderMutation(t *testing.T) {
 	opts := viper.New()
 	opts.Set("home", t.TempDir())
