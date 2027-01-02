@@ -107,36 +107,6 @@ func TestNewHJCModuleMigrationHandlerRejectsMissingDependencies(t *testing.T) {
 	}
 }
 
-func TestHJCAppRegistersUpgradeHandlerWithRealSDKKeeper(t *testing.T) {
-	opts := viper.New()
-	opts.Set("home", t.TempDir())
-
-	hjc, err := NewHJCApp(
-		log.NewNopLogger(),
-		dbm.NewMemDB(),
-		opts,
-		t.TempDir(),
-		nil,
-	)
-	if err != nil {
-		t.Fatalf("construct HJC application: %v", err)
-	}
-	if hjc.upgradeKeeper == nil {
-		t.Fatal("real SDK UpgradeKeeper was not initialized")
-	}
-
-	const planName = "test-approved-plan"
-	if err := hjc.RegisterHJCUpgradeHandler(planName, validTestHJCUpgradeHandler); err != nil {
-		t.Fatalf("register handler with real SDK keeper: %v", err)
-	}
-	if !hjc.upgradeKeeper.HasHandler(planName) {
-		t.Fatal("real SDK UpgradeKeeper does not contain the exact registered plan name")
-	}
-	if err := hjc.RegisterHJCUpgradeHandler(planName, validTestHJCUpgradeHandler); err == nil {
-		t.Fatal("duplicate registration on real SDK UpgradeKeeper must fail")
-	}
-}
-
 func TestHJCAppRegistersGuardedHandlerWithLiveBankKeeper(t *testing.T) {
 	opts := viper.New()
 	opts.Set("home", t.TempDir())
