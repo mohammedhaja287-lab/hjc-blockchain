@@ -105,3 +105,20 @@ The four-validator test harness deliberately overrides the CometBFT P2P listener
 Matching upstream source references: [CometBFT v0.40.1 default RPC/P2P config](https://github.com/cometbft/cometbft/blob/v0.40.1/config/config.go) and [Cosmos SDK v0.55.2 server defaults and listener config](https://github.com/cosmos/cosmos-sdk/blob/v0.55.2/server/config/config.go).
 
 **Disposition:** the pinned-library defaults and test-harness overrides are source-verified. No production node-home configuration, deployed listener inventory, TLS termination, API authentication, rate limits, or firewall policy has been provided or verified. Production peer/API/network security remains **REVIEW / NOT VERIFIED**.
+
+## Cosmos SDK transaction authorization and replay review (2027-01-02)
+
+The Stage 5 branch's `initializeHJCModuleManager` constructs the SDK `ante.NewAnteHandler` and installs it on BaseApp with the HJC account keeper, supply-restricted bank keeper, configured sign-mode handler, feegrant keeper, and `ante.DefaultSigVerificationGasConsumer`. This confirms that the daemon's BaseApp is wired to the standard Cosmos SDK ante pipeline rather than bypassing transaction ante processing. The source also installs the SDK post-handler.
+
+The application constructor and module wiring were inspected at PR head `ce532769179f2dadde4efe81c07ffec6e3b6ebfb`. The HJC application test inventory does not show dedicated adversarial ante/transaction tests for invalid signatures, wrong signer, sequence mismatch, replayed sequence, insufficient fees, feegrant edge cases, or signature-gas exhaustion. The repository's Stage 2 end-to-end run #180 documents a successful committed `hjcd tx bank send` and expected fee deduction (1 uhjc), but a successful transfer does not test rejection paths. The legacy prototype's signed-transaction tests are separate from the Cosmos SDK transaction pipeline and are not counted as evidence for SDK ante security.
+
+### Required follow-up tests
+
+1. Submit a correctly signed SDK transaction and verify expected state change and sequence increment.
+2. Reject a tampered signature, wrong signer/public key, and malformed sign document.
+3. Reject stale/replayed sequence and future sequence; verify failed transactions do not mutate balances or sequence unexpectedly.
+4. Reject insufficient fees and invalid fee denominations; verify feegrant authorization, allowance exhaustion, and revoked/expired allowance behavior.
+5. Exercise signature gas limits and ensure expensive/malformed signatures fail safely.
+6. Verify CheckTx/FinalizeBlock behavior for duplicate transaction delivery and restart/replay scenarios against the pinned SDK/CometBFT versions.
+
+**Disposition:** SDK ante-handler installation: **SOURCE REVIEW PASS**. Successful transfer/fee smoke test: **HISTORICAL INTEGRATION TEST PASS** (run #180). Adversarial signature, signer authorization, sequence/replay, feegrant, and signature-gas rejection tests: **REVIEW / NOT VERIFIED**. Do not mark application transaction security as passed until the negative-path tests run on the current branch and their CI results are recorded.
