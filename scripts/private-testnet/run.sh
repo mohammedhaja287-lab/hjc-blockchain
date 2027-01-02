@@ -58,6 +58,10 @@ trap cleanup EXIT
 fail() {
   echo "PRIVATE TESTNET FAILED: $*" >&2
   local i
+  if [[ -f "$ROOT/collect-gentxs.log" ]]; then
+    echo "----- collect-gentxs.log -----" >&2
+    tail -n 100 "$ROOT/collect-gentxs.log" >&2 || true
+  fi
   for i in $(seq 0 $((VALIDATORS - 1))); do
     local log="$ROOT/node$i.log"
     if [[ -f "$log" ]]; then
@@ -229,7 +233,9 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
     cp "${HOMES[$i]}"/config/gentx/*.json "${HOMES[0]}/config/gentx/"
   fi
 done
-"$HJCD" genesis collect-gentxs --home "${HOMES[0]}" >/dev/null
+if ! "$HJCD" genesis collect-gentxs --home "${HOMES[0]}" >"$ROOT/collect-gentxs.log" 2>&1; then
+  fail "collect-gentxs failed"
+fi
 
 # Apply the approved initial testnet block-size target. The block interval is
 # set in each CometBFT config below; these are testnet-only values.
