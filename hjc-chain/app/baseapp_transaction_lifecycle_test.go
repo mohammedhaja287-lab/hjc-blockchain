@@ -179,7 +179,6 @@ func finalizeHJCLifecycleBlock(t *testing.T, app *HJCApp, height int64, txs ...[
 	response, err := app.FinalizeBlock(&abci.RequestFinalizeBlock{
 		Height:  height,
 		Time:    time.Now().UTC(),
-		ChainId: lifecycleTestChainID,
 		Txs:     txs,
 	})
 	if err != nil {
