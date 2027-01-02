@@ -22,6 +22,7 @@ on:
 jobs:
   hjc-go:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: hjc-chain
@@ -48,14 +49,15 @@ jobs:
           set -Eeuo pipefail
           trap 'rc=$?; echo "SMOKE TEST FAILED at line $LINENO: $BASH_COMMAND (exit $rc)"; echo "HOME=$node_home PID=$daemon_pid"; if [[ -n "$node_home" ]]; then for log in "$node_home"/start-*.log; do [[ -f "$log" ]] || continue; echo "----- $log -----"; cat "$log"; done; fi' ERR
           set -x
-          node_home="$(mktemp -d)"
+          node_home="$RUNNER_TEMP/hjc-single-validator"
+          mkdir -p "$node_home"
           daemon_pid=""
           cleanup() {
             if [[ -n "$daemon_pid" ]] && kill -0 "$daemon_pid" 2>/dev/null; then
               kill -TERM "$daemon_pid" 2>/dev/null || true
               wait "$daemon_pid" 2>/dev/null || true
             fi
-            rm -rf "$node_home"
+            echo "Retaining smoke-test evidence at $node_home for artifact upload"
           }
           trap cleanup EXIT
 
@@ -283,6 +285,14 @@ jobs:
           echo "PASS: AppHash unchanged: $before_app_hash"
           echo "PASS: sender and recipient balances, total supply, and validator set unchanged"
           echo "PASS: daemon restarted and continued block production: $committed_height -> $recovered_height"
+      - name: Upload HJC smoke-test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hjc-smoke-test-evidence
+          path: ${{ runner.temp }}/hjc-single-validator/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Test all HJC packages
         run: go test -count=1 ./...
       - name: Vet all HJC packages
