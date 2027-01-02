@@ -75,7 +75,7 @@ set_toml() {
   local tmp="$file.tmp"
   awk -v section="$section" -v key="$key" -v value="$formatted" '
     BEGIN { in_section = 0; found = 0 }
-    /^\\[/ {
+    index($0, "[") == 1 {
       in_section = ($0 == "[" section "]")
     }
     in_section && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
