@@ -171,3 +171,39 @@ CI evidence:
 No production deployment configuration files (`app.toml`, `config.toml`, deployment manifests, or firewall policy) are present in the Stage 5 branch tree. Therefore production validator-key custody, deployed listener exposure, TLS/authentication, peer admission, and production backup/restore remain **REVIEW / NOT VERIFIED**. The repository cannot provide evidence for an operator environment it does not contain.
 
 **Current disposition:** Stage 5 remains **IN PROGRESS — code remediation and automated test coverage have advanced, but SDK adversarial transaction cases, production deployment evidence, and independent security acceptance remain open.** Keep PR #4 draft and unmerged. Do not claim production readiness.
+
+
+## SDK ante security tests — verified scope update (2027-01-02)
+
+The new `hjc-chain/app/transaction_ante_security_test.go` suite exercises
+the actual HJC application's installed SDK ante handler with real signed
+SDK bank-send transactions and production HJC account/restricted-bank keepers.
+It covers valid ante acceptance, tampered signature, unrelated signing key,
+future sequence, wrong chain ID, insufficient fee balance, replayed sequence,
+and signature-verification gas exhaustion. Rejection tests discard the
+ante-handler cache context and assert no sender balance or sequence mutation.
+
+CI run [#603](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53335921982)
+passed all workflow steps on commit
+`3f93339e794a616cb1e3340bb43b3f54847653a1`, including these tests, full
+package tests, race tests, vet, build, validator recovery, and four-validator
+integration. Commit `58ac514b7a8239a2f7d3f9816fb1550508908c55` then
+corrected the future-sequence test name/diagnostic; CI run
+[#604](https://github.com/mohammedhaja287-lab/hjc-blockchain/actions/runs/53336760306)
+was still in progress when this update was prepared.
+
+**Important limitation:** the new tests invoke the installed ante handler
+directly under a cache context. They are not full BaseApp
+`CheckTx`/`FinalizeBlock` integration tests and do not exercise message
+execution/recipient balance changes, commit, or restart replay. Public-key
+address mismatch, malformed/missing signature counts, wrong account number,
+invalid fee denomination/minimum-fee policy, and feegrant cases are also not
+covered by this suite. Those findings remain **REVIEW / NOT VERIFIED**.
+The full BaseApp pipeline acceptance gate remains open.
+
+Accordingly, update the transaction authorization disposition to:
+**ANTE-HANDLER REGRESSION SUITE: PASS for the cases listed above on the
+CI-verified commit; FULL BASEAPP TRANSACTION PIPELINE: REVIEW / NOT VERIFIED.**
+This does not close validator key custody, production peer/API hardening, or
+independent security review. Overall Stage 5 remains **IN PROGRESS**; PR #4
+must remain draft and unmerged.
