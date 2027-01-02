@@ -313,6 +313,7 @@ echo "PASS: all validators have three persistent peers and matching AppHash $ref
 # Submit a real transfer through node 0 and verify that every node commits the
 # same recipient balance and unchanged total supply.
 before_supply="$(supply_at 0 "$common")"
+(( before_supply <= 21000000000000 )) || fail "genesis supply exceeds the HJC maximum"
 before_recipient="$(balance_at 0 "$RECIPIENT_ADDRESS" "$common")"
 tx_output="$("$HJCD" tx bank send "${VALIDATOR_ADDRESSES[0]}" "$RECIPIENT_ADDRESS" 1234uhjc \
   --from validator0 --keyring-backend test --chain-id "$CHAIN_ID" \
@@ -328,6 +329,44 @@ for i in $(seq 0 $((VALIDATORS - 1))); do
   [[ "$got_supply" -eq "$before_supply" ]] || fail "node $i total supply changed during transfer"
 done
 echo "PASS: transfer committed and balances/supply converged across all validators"
+
+# Exercise staking delegation and unbonding on the same committed network.
+validator_operator="$("$HJCD" keys show validator0 --bech val -a --keyring-backend test --home "${HOMES[0]}")"
+delegate_output="$("$HJCD" tx staking delegate "$validator_operator" 100000uhjc \
+  --from recipient --keyring-backend test --chain-id "$CHAIN_ID" \
+  --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --home "${HOMES[0]}" \
+  --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
+delegate_hash="$(jq -er '.txhash' <<<"$delegate_output")"
+delegate_height="$(wait_for_tx 0 "$delegate_hash")"
+wait_for_network_height "$delegate_height"
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  delegation="$("$HJCD" query staking delegation "$RECIPIENT_ADDRESS" "$validator_operator" \
+    --home "${HOMES[$i]}" --node "tcp://127.0.0.1:${RPC_PORTS[$i]}" \
+    --height "$delegate_height" --output json)"
+  jq -e '.delegation_response.delegation.shares != null' <<<"$delegation" >/dev/null ||
+    fail "node $i did not observe the committed delegation"
+  got_supply="$(supply_at "$i" "$delegate_height")"
+  [[ "$got_supply" -eq "$before_supply" ]] || fail "node $i supply changed during delegation"
+done
+echo "PASS: staking delegation committed and was visible on all validators"
+
+unbond_output="$("$HJCD" tx staking unbond "$validator_operator" 40000uhjc \
+  --from recipient --keyring-backend test --chain-id "$CHAIN_ID" \
+  --node "tcp://127.0.0.1:${RPC_PORTS[0]}" --home "${HOMES[0]}" \
+  --fees 1uhjc --gas 200000 --broadcast-mode sync --yes --output json)"
+unbond_hash="$(jq -er '.txhash' <<<"$unbond_output")"
+unbond_height="$(wait_for_tx 0 "$unbond_hash")"
+wait_for_network_height "$unbond_height"
+for i in $(seq 0 $((VALIDATORS - 1))); do
+  unbonding="$("$HJCD" query staking unbonding-delegation "$RECIPIENT_ADDRESS" "$validator_operator" \
+    --home "${HOMES[$i]}" --node "tcp://127.0.0.1:${RPC_PORTS[$i]}" \
+    --height "$unbond_height" --output json)"
+  jq -e '.unbonding_responses | length > 0' <<<"$unbonding" >/dev/null ||
+    fail "node $i did not observe the committed unbonding"
+  got_supply="$(supply_at "$i" "$unbond_height")"
+  [[ "$got_supply" -eq "$before_supply" ]] || fail "node $i supply changed during unbonding"
+done
+echo "PASS: unbonding committed across all validators without changing total supply"
 
 # Exercise a validator failure: three of four validators must continue to
 # commit blocks, then the stopped validator must rejoin and catch up.
